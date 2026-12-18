@@ -125,6 +125,45 @@ start. Set `:initial true` for chokidar's behavior.
 A watcher that follows links can walk into a tree you did not point it at.
 Set `:follow-symlinks true` for chokidar's behavior.
 
+## Migrating from the pods
+
+Replace `pod-babashka-fswatcher` or `pod-babashka-filewatcher` with this
+library. For example, with fswatcher:
+
+```clojure
+;; before
+(pods/load-pod 'org.babashka/fswatcher "0.0.7")
+(require '[pod.babashka.fswatcher :as fw])
+(fw/watch "src" (fn [e] (when (#{:write :write|chmod} (:type e)) (build)))
+          {:recursive true})
+@(promise)
+
+;; after
+(require '[babashka.filewatcher :as fw])
+(fw/watch "src" (fn [e] (when (= :change (:type e)) (build))))
+```
+
+Map the pod event types to these:
+
+| pod | `babashka.filewatcher` |
+|---|---|
+| `:create` | `:add`, or `:add-dir` for a directory |
+| `:write`, `:write\|chmod`, `:notice/write` | `:change` |
+| `:chmod` | none, a permission change alone reports nothing |
+| `:remove`, `:notice/remove` | `:unlink`, or `:unlink-dir` for a directory |
+| `:rename` | `:unlink` for the old path and `:add` for the new path |
+| `:error` | `:error`, with the exception under `:error` |
+
+Other differences:
+
+- `unwatch` is `close`.
+- `:ready` arrives once after the first scan, without a `:path`.
+- The watcher keeps the process alive. Drop `@(promise)`.
+- Directories are watched recursively. Pass `:depth 0` for fswatcher's
+  default.
+- `:path` is the watched path as given, as in fswatcher.
+  pod-babashka-filewatcher reported absolute paths.
+
 ## Tests
 
 The suite is the contract: one set of file operations, one expected stream

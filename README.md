@@ -8,10 +8,10 @@ same event types on macOS, Linux, and Windows. Modeled after
 [chokidar](https://github.com/paulmillr/chokidar), built on
 [babashka.ffi](https://github.com/babashka/ffi).
 
-The watcher learns about changes from a backend. Each operating system has
-its own: FSEvents on macOS, inotify on Linux, and `ReadDirectoryChangesW`
-on Windows. The polling backend works everywhere. Pass `:use-polling true`
-to use it.
+This library has backends for Linux, macOS, and Windows. At the OS level
+file watching works differently, but this library normalizes this behavior
+such that you get a unified cross-platform API. A polling backend works
+everywhere. Pass `:use-polling true` to use it.
 
 ## Requirements
 

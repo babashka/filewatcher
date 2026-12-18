@@ -61,10 +61,13 @@ Nothing else is needed on any platform: FSEvents, inotify, and
 ```
 
 The `watch` function takes one path or a collection of paths, each a file or
-a directory, and returns a watcher for `close`. The function receives one event map at
-a time, in order, on the watcher's thread. The watcher keeps the process
-alive until `close`, on babashka and on the JVM, so a script that only
-watches needs no other way to block.
+a directory, and returns a watcher. Pass the watcher to `close` to stop it.
+
+The callback receives one event map at a time, in order, on the watcher's
+thread.
+
+The watcher keeps the process alive until `close`, on babashka and on the
+JVM. A script that only watches does not need `@(promise)`.
 
 ### Events
 

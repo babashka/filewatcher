@@ -13,9 +13,10 @@ its own: FSEvents on macOS, inotify on Linux, and `ReadDirectoryChangesW`
 on Windows. The polling backend works everywhere. Pass `:use-polling true`
 to use it.
 
-## Status
+## Requirements
 
-Needs babashka 1.13.220 or newer.
+- babashka 1.13.220 or newer
+- JDK 25 or newer on the JVM
 
 ## Install
 
@@ -28,12 +29,10 @@ Add the library to `bb.edn` or `deps.edn`:
 ### On the JVM
 
 The same dependency works on the JVM. It pulls in `org.babashka/ffi`, which
-uses the Java FFM API, so:
-
-- JDK 25 or newer.
-- Start the JVM with `--enable-native-access=ALL-UNNAMED`, or set the
-  `Enable-Native-Access` manifest attribute in an uberjar. Without the flag,
-  modern JDKs warn, and a future JDK release refuses the calls.
+uses the Java FFM API. Start the JVM with
+`--enable-native-access=ALL-UNNAMED`, or set the `Enable-Native-Access`
+manifest attribute in an uberjar. Without the flag, modern JDKs warn, and a
+future JDK release refuses the calls.
 
 For example, in `deps.edn`:
 

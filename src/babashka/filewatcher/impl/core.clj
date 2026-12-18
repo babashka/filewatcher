@@ -97,7 +97,7 @@
                    (println "filewatcher: the callback threw:" (ex-message t2))))))))))
 
 (defn emit! [w type root path]
-  (when-not (and @(:initial w) (:ignore-initial w))
+  (when-not (and @(:initial w) (not (:report-initial w)))
     (deliver! w {:type type :path (user-path root path)})))
 
 ;;;; the tree

@@ -69,8 +69,6 @@
     collection of these. The watcher does not enter an ignored directory.
   - :initial: true reports what exists when the watch starts as :add and
     :add-dir events. Default false.
-  - :ignore-initial: deprecated, use :initial. :ignore-initial false is
-    :initial true. :initial wins if both are given.
   - :depth: how many levels of subdirectories to enter. 0 watches only the
     entries of the paths. Default unlimited.
   - :follow-symlinks: true follows symbolic links when it reads file data,
@@ -106,9 +104,9 @@
          w {:f f
             :roots roots
             :ignored (core/ignore-fn (:ignored opts))
-            :ignore-initial (not (if (contains? opts :initial)
-                                   (:initial opts)
-                                   (false? (:ignore-initial opts))))
+            :report-initial (if (contains? opts :initial)
+                              (:initial opts)
+                              (false? (:ignore-initial opts)))
             :depth (:depth opts)
             :follow-symlinks (:follow-symlinks opts)
             :await-write-finish awf

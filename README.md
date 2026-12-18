@@ -103,7 +103,7 @@ its contents reports `:unlink` for each file, deepest first, then
 | option | meaning | default |
 |---|---|---|
 | `:ignored` | a predicate over the path, a regex, a glob, or a collection of these; the watcher does not enter an ignored directory | none |
-| `:ignore-initial` | no `:add` and `:add-dir` for what exists at the start | `true` |
+| `:initial` | report what exists at the start as `:add` and `:add-dir` | `false` |
 | `:depth` | the number of subdirectory levels to enter; `0` watches the entries of the path itself | unlimited |
 | `:follow-symlinks` | stat through symbolic links, so a link is watched as the file it points at | `false` |
 | `:await-write-finish` | `true`, or `{:stability-threshold ms :poll-interval ms}`: hold `:add` and `:change` until the size and modification time stay the same for the threshold (default 2000 ms, checked every 100) | `false` |
@@ -118,9 +118,10 @@ the names in that directory.
 
 The options and their defaults are chokidar's, with two exceptions.
 
-`:ignore-initial` is `true` here, where chokidar reports what exists at the
-start. Beholder and the JDK's own `WatchService` report only later changes.
-Set `:ignore-initial false` for chokidar's behavior.
+`:initial` replaces chokidar's `ignoreInitial`, and is `false` by default,
+where chokidar reports what exists at the start. Beholder and the JDK's own
+`WatchService` report only later changes. Set `:initial true` for
+chokidar's behavior. `:ignore-initial` still works, but is deprecated.
 
 `:follow-symlinks` is `false` here, where chokidar follows symbolic links.
 A watcher that follows links can walk into a tree you did not point it at.

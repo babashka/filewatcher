@@ -8,4 +8,5 @@ and directories from babashka and JVM Clojure through [babashka.ffi](https://git
 First Clojars release of `babashka.filewatcher`. It runs in babashka 1.13.220
 or newer and on JDK 25 or newer with `org.babashka/ffi` as a dependency.
 
-- `:ignore-initial` defaults to `true`. Pass `:ignore-initial false` to get `:add` and `:add-dir` for what exists at the start
+- Add `:initial`, default `false`. Pass `:initial true` to get `:add` and `:add-dir` for what exists at the start
+- Deprecate `:ignore-initial`

@@ -28,7 +28,7 @@ Add the library to `bb.edn` or `deps.edn`:
 
 ### On the JVM
 
-The same dependency works on the JVM. It pulls in `org.babashka/ffi`, which
+This library also works on the JVM. It pulls in `org.babashka/ffi`, which
 uses the Java FFM API. Start the JVM with
 `--enable-native-access=ALL-UNNAMED`, or set the `Enable-Native-Access`
 manifest attribute in an uberjar. Without the flag, modern JDKs warn, and a
@@ -44,9 +44,6 @@ For example, in `deps.edn`:
 ```
 clojure -M:run -e "(require '[babashka.filewatcher :as fw]) (fw/watch \".\" prn)"
 ```
-
-Nothing else is needed on any platform: FSEvents, inotify, and
-`ReadDirectoryChangesW` are part of the operating system.
 
 ## Usage
 
@@ -70,10 +67,6 @@ The callback receives one event map at a time, in order, on the watcher's
 thread.
 
 ### Events
-
-The watcher keeps the size, modification time, and permissions of every
-file it watches. When the backend reports a path, the watcher checks that
-path against what it kept. This normalizes the events across backends.
 
 | `:type` | when |
 |---|---|

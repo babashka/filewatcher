@@ -72,9 +72,9 @@ thread.
 
 ### Events
 
-The watcher keeps a copy of the directory tree. When the backend reports a
-change, the watcher reads the directory again and compares it with the copy.
-The differences are the events, so every backend gives the same events.
+The watcher keeps the size and modification time of every file it watches.
+When the backend reports a path, the watcher checks that path against what
+it kept. This normalizes the events across backends.
 
 | `:type` | when |
 |---|---|

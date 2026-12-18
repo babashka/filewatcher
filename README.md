@@ -82,6 +82,8 @@ keeps. The operating system only says where to look.
 | `:ready` | the first scan is complete |
 | `:error` | something failed; the exception is under `:error` |
 
+A chmod reports no event. In chokidar it reports `change`.
+
 `:path` uses the watched path as you gave it. It includes the path below it.
 For example, watch `"src"` to get `"src/app.clj"`.
 

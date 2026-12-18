@@ -139,12 +139,19 @@
   (let [abs (:abs r)
         backend (:backend w)]
     (swap! (:missing w) dissoc abs)
-    (if (:dir? st)
+    (cond
+      ;; another root already watches this directory: take it over
+      (and (:dir? st) (contains? @(:tree w) abs))
+      (swap! (:tree w) update abs assoc :root r :level 0)
+
+      (:dir? st)
       (do ((:watch-dir! backend) abs)
           (swap! (:tree w) assoc abs {:root r :level 0 :entries {}})
           (when-not @(:initial w)
             (emit! w :add-dir r abs))
           (scan-dir! w abs false))
+
+      :else
       (do ((:watch-file! backend) abs)
           (refresh-file-root! w abs)))))
 
@@ -185,7 +192,12 @@
   (let [path (join dir name)
         {:keys [root level]} (get @(:tree w) dir)]
     (when-not (ignored? w root path)
-      (if (:dir? st)
+      (cond
+        ;; a root of its own already watches it and reported it
+        (and (:dir? st) (contains? @(:tree w) path))
+        (swap! (:tree w) assoc-in [dir :entries name] st)
+
+        (:dir? st)
         (do
           (swap! (:tree w) assoc-in [dir :entries name] st)
           (emit! w :add-dir root path)
@@ -193,6 +205,8 @@
             ((:watch-dir! (:backend w)) path)
             (swap! (:tree w) assoc path {:root root :level (inc level) :entries {}})
             (scan-dir! w path false)))
+
+        :else
         (do
           (swap! (:tree w) assoc-in [dir :entries name] st)
           (if (cancel-hold! w path)

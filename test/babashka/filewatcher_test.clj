@@ -305,18 +305,22 @@
         (fs/create-dirs f)
         (spit g "g")
         (is (wait-for events #(= [:add] (of-path % g)))))))
-  (testing "a missing root inside another root is reported a bounded number of times"
+  (testing "a missing root inside another root reports each event once"
     (let [dir (temp-dir)
           a (p dir "a")
-          b (p a "b")]
+          b (p a "b")
+          x (p b "x.txt")]
       (fs/create-dirs a)
       (with-watch [events w [a b] {}]
         (fs/create-dirs b)
-        (is (wait-for events #(seq (of-path % b))))
+        (spit x "x")
+        (is (wait-for events #(= [:add] (of-path % x))))
         (Thread/sleep 600)
         (let [n (count @events)]
           (Thread/sleep 500)
-          (is (= n (count @events)) "no more events after the directory appeared"))))))
+          (is (= n (count @events)) "no more events after the directory appeared"))
+        (is (= [:add-dir] (of-path @events b)))
+        (is (= [:add] (of-path @events x)))))))
 
 (deftest replaced-file-root-test
   (let [dir (temp-dir)

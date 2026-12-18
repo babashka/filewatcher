@@ -19,20 +19,30 @@
 
 ;;;; stat
 
+(def attributes
+  (let [views (.supportedFileAttributeViews (java.nio.file.FileSystems/getDefault))]
+    (cond (contains? views "unix") "unix:mode,size,lastModifiedTime,isDirectory"
+          (contains? views "dos") "dos:readonly,size,lastModifiedTime,isDirectory"
+          :else "basic:size,lastModifiedTime,isDirectory")))
+
 (defn stat
-  "Returns {:dir? :size :mtime} for path, or nil when it does not exist."
+  "Returns {:dir? :size :mtime :perm} for path, or nil when it does not exist.
+  :perm is the permission bits on Unix and the read-only flag on Windows."
   [path follow-symlinks?]
   (try
-    (let [a (fs/read-attributes path "basic:*"
+    (let [a (fs/read-attributes path attributes
                                 {:nofollow-links (not follow-symlinks?)})]
       {:dir? (boolean (:isDirectory a))
        :size (long (:size a))
-       :mtime (.toMillis ^java.nio.file.attribute.FileTime (:lastModifiedTime a))})
+       :mtime (.toMillis ^java.nio.file.attribute.FileTime (:lastModifiedTime a))
+       :perm (if-let [mode (:mode a)]
+               (bit-and (long mode) 07777)
+               (:readonly a))})
     (catch java.nio.file.NoSuchFileException _ nil)
     (catch java.io.IOException _ nil)))
 
 (defn same-file? [a b]
-  (and (= (:size a) (:size b)) (= (:mtime a) (:mtime b))))
+  (and (= (:size a) (:size b)) (= (:mtime a) (:mtime b)) (= (:perm a) (:perm b))))
 
 ;;;; paths
 

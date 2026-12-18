@@ -87,6 +87,15 @@
       (is (= [:add :change :unlink] (types (settle events)))
           "and nothing else"))))
 
+(deftest permission-change-test
+  (let [dir (temp-dir)
+        f (p dir "a.txt")]
+    (spit f "one")
+    (with-watch [events w dir {}]
+      (.setWritable (fs/file f) false)
+      (is (wait-for events #(= [:change] (of-path % f))))
+      (is (= [:change] (types (settle events))) "and nothing else"))))
+
 (deftest directory-lifecycle-test
   (let [dir (temp-dir)
         sub (p dir "sub")

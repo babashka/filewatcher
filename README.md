@@ -72,21 +72,19 @@ thread.
 
 ### Events
 
-The watcher keeps the size and modification time of every file it watches.
-When the backend reports a path, the watcher checks that path against what
-it kept. This normalizes the events across backends.
+The watcher keeps the size, modification time, and permissions of every
+file it watches. When the backend reports a path, the watcher checks that
+path against what it kept. This normalizes the events across backends.
 
 | `:type` | when |
 |---|---|
 | `:add` | a file appeared |
-| `:change` | a file's size or modification time changed |
+| `:change` | a file's size, modification time, or permissions changed |
 | `:unlink` | a file disappeared |
 | `:add-dir` | a directory appeared |
 | `:unlink-dir` | a directory disappeared, after the `:unlink` of what it held |
 | `:ready` | the first scan is complete |
 | `:error` | something failed; the exception is under `:error` |
-
-A chmod is not reported currently. In chokidar it reports `change`.
 
 The `:path` of an event starts with the watched path as given. Watching
 `"src"` gives `"src/app.clj"`.
@@ -155,8 +153,7 @@ Map the pod event types to these:
 | pod | `babashka.filewatcher` |
 |---|---|
 | `:create` | `:add`, or `:add-dir` for a directory |
-| `:write`, `:write\|chmod`, `:notice/write` | `:change` |
-| `:chmod` | none, a permission change alone reports nothing |
+| `:write`, `:write\|chmod`, `:chmod`, `:notice/write` | `:change` |
 | `:remove`, `:notice/remove` | `:unlink`, or `:unlink-dir` for a directory |
 | `:rename` | `:unlink` for the old path and `:add` for the new path |
 | `:error` | `:error`, with the exception under `:error` |

@@ -82,10 +82,10 @@ keeps. The operating system only says where to look.
 | `:ready` | the first scan is complete |
 | `:error` | something failed; the exception is under `:error` |
 
-A chmod reports no event. In chokidar it reports `change`.
+A chmod is not reported currently. In chokidar it reports `change`.
 
-`:path` uses the watched path as you gave it. It includes the path below it.
-For example, watch `"src"` to get `"src/app.clj"`.
+`:path` starts with the watched path as given. Watching `"src"` gives
+`"src/app.clj"`.
 
 The watcher collects changes to one path for `:delay-ms` milliseconds
 (default 50). It then reports one result for the path. A file moved onto

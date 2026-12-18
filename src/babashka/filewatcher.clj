@@ -68,7 +68,7 @@
   - :ignored: a predicate over the path, a regex, a glob string, or a
     collection of these. The watcher does not enter an ignored directory.
   - :ignore-initial: true suppresses the :add and :add-dir events for what
-    exists when the watch starts. Default false.
+    exists when the watch starts. Default true, unlike chokidar.
   - :depth: how many levels of subdirectories to enter. 0 watches only the
     entries of the paths. Default unlimited.
   - :follow-symlinks: true follows symbolic links when it reads file data,
@@ -93,7 +93,7 @@
    (let [paths (if (or (string? paths) (not (coll? paths))) [paths] (vec paths))
          _ (when (empty? paths)
              (throw (ex-info "filewatcher: watch needs at least one path" {})))
-         opts (merge {:ignore-initial false :follow-symlinks false
+         opts (merge {:ignore-initial true :follow-symlinks false
                       :atomic (not (:use-polling opts)) :interval 100 :delay-ms 50
                       :persistent true}
                      opts)

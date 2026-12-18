@@ -54,15 +54,15 @@
     (spit (fs/file dir "a.txt") "a")
     (fs/create-dirs (fs/path dir "sub"))
     (spit (fs/file dir "sub" "b.txt") "b")
-    (testing "what exists is reported as :add and :add-dir, then :ready"
-      (with-watch [events w dir {}]
+    (testing ":ignore-initial false reports what exists as :add and :add-dir, then :ready"
+      (with-watch [events w dir {:ignore-initial false}]
         (is (= [{:type :add :path (p dir "a.txt")}
                 {:type :add-dir :path (p dir "sub")}
                 {:type :add :path (p dir "sub" "b.txt")}
                 {:type :ready}]
                @events))))
-    (testing ":ignore-initial reports only :ready"
-      (with-watch [events w dir {:ignore-initial true}]
+    (testing "the default reports only :ready"
+      (with-watch [events w dir {}]
         (is (= [{:type :ready}] @events))
         (is (= {dir ["a.txt" "sub"] (p dir "sub") ["b.txt"]} (fw/watched w))
             "the tree is built all the same")))))
@@ -109,7 +109,7 @@
         a (p dir "a.txt")
         b (p dir "b.txt")]
     (spit a "a")
-    (with-watch [events w dir {:ignore-initial true}]
+    (with-watch [events w dir {}]
       (fs/move a b)
       (is (wait-for events #(and (= [:unlink] (of-path % a)) (= [:add] (of-path % b)))))
       (is (= #{:unlink :add} (set (types (settle events))))))))
@@ -121,7 +121,7 @@
     (spit (fs/file dir "a.log") "log")
     (spit (fs/file dir "a.txt") "txt")
     (testing "a regex, a glob and a predicate, in a collection"
-      (with-watch [events w dir {:ignored [#"node_modules" "**.log" (fn [path] (str/ends-with? path ".tmp"))]}]
+      (with-watch [events w dir {:ignore-initial false :ignored [#"node_modules" "**.log" (fn [path] (str/ends-with? path ".tmp"))]}]
         (is (= [{:type :add :path (p dir "a.txt")} {:type :ready}] @events)
             "an ignored directory is not entered")
         (spit (fs/file dir "b.tmp") "tmp")
@@ -136,10 +136,10 @@
     (spit (fs/file dir "l1" "f1") "")
     (spit (fs/file dir "l1" "l2" "f2") "")
     (testing "depth 0: only the entries of the path"
-      (with-watch [events w dir {:depth 0}]
+      (with-watch [events w dir {:ignore-initial false :depth 0}]
         (is (= [:add :add-dir] (types @events)))))
     (testing "depth 1: one level of subdirectories"
-      (with-watch [events w dir {:depth 1}]
+      (with-watch [events w dir {:ignore-initial false :depth 1}]
         (is (= [(p dir "f0") (p dir "l1") (p dir "l1" "f1") (p dir "l1" "l2")]
                (mapv :path (remove #(= :ready (:type %)) @events))))
         (spit (fs/file dir "l1" "l2" "f3") "")
@@ -165,7 +165,7 @@
         a (p dir "a.txt")
         tmp (p dir "a.txt.tmp")]
     (spit a "old")
-    (with-watch [events w dir {:ignore-initial true :atomic true}]
+    (with-watch [events w dir {:atomic true}]
       (Thread/sleep 1100)
       (spit tmp "new")
       (fs/move tmp a {:replace-existing true :atomic-move true})
@@ -181,7 +181,7 @@
   (let [dir (temp-dir)
         f (p dir "one.txt")]
     (spit f "1")
-    (with-watch [events w f {}]
+    (with-watch [events w f {:ignore-initial false}]
       (is (= [{:type :add :path f} {:type :ready}] @events))
       (Thread/sleep 1100)
       (spit f "22")

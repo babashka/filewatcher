@@ -17,5 +17,5 @@
                           (exec 'cognitect.test-runner.api/test))
                 :exec-args {:dirs ["test"]}
                 :org.babashka/cli {:coerce {:nses [:symbol] :vars [:symbol]}}}
-  test:jvm {:doc "Run the tests on the JVM with babashka.ffi from Git."
+  test:jvm {:doc "Run the tests on the JVM with org.babashka/ffi from Clojars."
             :task (shell "clojure -M:test")}}}

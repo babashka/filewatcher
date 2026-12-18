@@ -1,5 +1,8 @@
 # babashka.filewatcher
 
+[![Clojars Project](https://img.shields.io/clojars/v/org.babashka/filewatcher.svg)](https://clojars.org/org.babashka/filewatcher)
+[![bb compatible](https://raw.githubusercontent.com/babashka/babashka/master/logo/badge.svg)](https://book.babashka.org#badges)
+
 Watch files and directories from [babashka](https://babashka.org), with the
 same event types on macOS, Linux, and Windows. Modeled after
 [chokidar](https://github.com/paulmillr/chokidar), built on
@@ -8,25 +11,22 @@ Linux, `ReadDirectoryChangesW` on Windows, and polling everywhere.
 
 ## Status
 
-Experimental. Needs a babashka with `babashka.ffi`: a dev build from
-2026-08-29 or later, or version 1.13.220 when released.
+Experimental. Needs babashka 1.13.220 or newer.
 
 ## Install
 
-The library is a git dependency. In `bb.edn` or `deps.edn`:
+Add the library to `bb.edn` or `deps.edn`:
 
 ```clojure
-{:deps {io.github.babashka/filewatcher
-        {:git/url "https://github.com/babashka/filewatcher"
-         :git/sha "<a commit sha>"}}}
+{:deps {org.babashka/filewatcher {:mvn/version "0.1.0"}}}
 ```
 
 ### On the JVM
 
-The same dependency works on the JVM. `babashka.ffi` comes along as a git
+The same dependency works on the JVM. `org.babashka/ffi` comes along as a
 dependency and uses the Java FFM API, so:
 
-- JDK 22 or newer.
+- JDK 25 or newer.
 - Start the JVM with `--enable-native-access=ALL-UNNAMED`, or set the
   `Enable-Native-Access` manifest attribute in an uberjar. Without the flag,
   modern JDKs warn, and a future JDK release refuses the calls.
@@ -34,9 +34,7 @@ dependency and uses the Java FFM API, so:
 For example, in `deps.edn`:
 
 ```clojure
-{:deps {io.github.babashka/filewatcher
-        {:git/url "https://github.com/babashka/filewatcher"
-         :git/sha "<a commit sha>"}}
+{:deps {org.babashka/filewatcher {:mvn/version "0.1.0"}}
  :aliases {:run {:jvm-opts ["--enable-native-access=ALL-UNNAMED"]}}}
 ```
 
@@ -54,8 +52,6 @@ Nothing else is needed on any platform: FSEvents, inotify, and
 
 (def watcher
   (fw/watch "src" (fn [event] (prn event))))
-;; {:type :add, :path "src/app.clj"}
-;; {:type :add-dir, :path "src/app"}
 ;; {:type :ready}
 
 (spit "src/app.clj" "(ns app)")
@@ -100,7 +96,6 @@ its contents reports `:unlink` for each file, deepest first, then
 ```clojure
 (fw/watch "src" handler
           {:ignored [#"node_modules" "**.log"]
-           :ignore-initial true
            :depth 2
            :await-write-finish true})
 ```
@@ -108,7 +103,7 @@ its contents reports `:unlink` for each file, deepest first, then
 | option | meaning | default |
 |---|---|---|
 | `:ignored` | a predicate over the path, a regex, a glob, or a collection of these; the watcher does not enter an ignored directory | none |
-| `:ignore-initial` | no `:add` and `:add-dir` for what exists at the start | `false` |
+| `:ignore-initial` | no `:add` and `:add-dir` for what exists at the start | `true` |
 | `:depth` | the number of subdirectory levels to enter; `0` watches the entries of the path itself | unlimited |
 | `:follow-symlinks` | stat through symbolic links, so a link is watched as the file it points at | `false` |
 | `:await-write-finish` | `true`, or `{:stability-threshold ms :poll-interval ms}`: hold `:add` and `:change` until the size and modification time stay the same for the threshold (default 2000 ms, checked every 100) | `false` |
@@ -121,7 +116,12 @@ its contents reports `:unlink` for each file, deepest first, then
 `watched` returns what the watcher knows. It maps each watched directory to
 the names in that directory.
 
-The options and their defaults are chokidar's, with one exception:
+The options and their defaults are chokidar's, with two exceptions.
+
+`:ignore-initial` is `true` here, where chokidar reports what exists at the
+start. Beholder and the JDK's own `WatchService` report only later changes.
+Set `:ignore-initial false` for chokidar's behavior.
+
 `:follow-symlinks` is `false` here, where chokidar follows symbolic links.
 A watcher that follows links can walk into a tree you did not point it at.
 Beholder and the JDK's own `WatchService` do not follow them either. Set
@@ -135,7 +135,7 @@ of events, run on every backend.
 ```
 bb test:bb         # the backend of this operating system
 bb test:polling    # the polling backend, the reference
-bb test:jvm        # the same suite on the JVM, with babashka.ffi from git
+bb test:jvm        # the same suite on the JVM, with org.babashka/ffi from Clojars
 ```
 
 ## License

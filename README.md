@@ -86,15 +86,6 @@ path against what it kept. This normalizes the events across backends.
 | `:ready` | the first scan is complete |
 | `:error` | something failed; the exception is under `:error` |
 
-The `:path` of an event starts with the watched path as given. Watching
-`"src"` gives `"src/app.clj"`.
-
-The watcher collects changes to one path for `:delay-ms` milliseconds
-(default 50). It then reports one result for the path. A file moved onto
-another file reports one `:change` for the target. A directory removed with
-its contents reports `:unlink` for each file, deepest first, then
-`:unlink-dir`.
-
 ### Options
 
 ```clojure
@@ -126,9 +117,7 @@ The `:initial` option is `false` here, where chokidar reports what exists at
 the start. Set `:initial true` for chokidar's behavior.
 
 The `:follow-symlinks` option is `false` here, where chokidar follows
-symbolic links.
-A watcher that follows links can walk into a tree you did not point it at.
-Set `:follow-symlinks true` for chokidar's behavior.
+symbolic links. Set `:follow-symlinks true` for chokidar's behavior.
 
 ## Migrating from the pods
 
@@ -165,14 +154,8 @@ Other differences:
 - The watcher keeps the process alive. Drop `@(promise)`.
 - Directories are watched recursively. Pass `:depth 0` for fswatcher's
   default.
-- The `:path` of an event starts with the watched path as given, as in
-  fswatcher.
-  pod-babashka-filewatcher reported absolute paths.
 
 ## Tests
-
-The suite is the contract: one set of file operations, one expected stream
-of events, run on every backend.
 
 ```
 bb test:bb         # the backend of this operating system

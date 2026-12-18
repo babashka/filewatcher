@@ -47,41 +47,44 @@
 (def ^:private default-awf {:stability-threshold 2000 :poll-interval 100})
 
 (defn watch
-  "Watches paths and calls f with an event map for each change. paths is
-  one path or a collection of paths, each a file or a directory. Returns a
-  watcher. Pass it to close to stop watching.
+  "Watches `paths` and calls `f` with an event map for each change.
+  `paths` is one path or a collection of paths, each a file or a
+  directory. Returns a watcher. Pass it to [[close]] to stop watching.
 
-  Events are maps with :type and :path. :path starts with the watched path
-  as given. The event types are:
+  Events are maps with `:type` and `:path`. The `:path` starts with the
+  watched path as given. The event types are:
 
-  - :add, :change, :unlink for a file
-  - :add-dir, :unlink-dir for a directory
-  - :ready once, after the first scan
-  - :error with an :error key, for a failure in the watcher or in f
+  - `:add`, `:change`, `:unlink` for a file
+  - `:add-dir`, `:unlink-dir` for a directory
+  - `:ready` once, after the first scan
+  - `:error` with an `:error` key, for a failure in the watcher or in `f`
 
-  f runs on the watcher's thread, one event at a time, in order.
+  The function `f` runs on the watcher's thread, one event at a time, in
+  order.
 
   Options:
 
-  - :ignored: a predicate over the path, a regex, a glob string, or a
+  - `:ignored`: a predicate over the path, a regex, a glob string, or a
     collection of these. The watcher does not enter an ignored directory.
-  - :initial: true reports what exists when the watch starts as :add and
-    :add-dir events. Default false.
-  - :depth: how many levels of subdirectories to enter. 0 watches only the
-    entries of the paths. Default unlimited.
-  - :await-write-finish: true, or {:stability-threshold ms :poll-interval ms},
-    holds :add and :change for a file until its size and time stop changing
-    for stability-threshold ms (default 2000, checked every 100). Default
-    false.
-  - :atomic: true hides editor temp files and reports a file replaced by a
-    rename as one :change. Default true, except with :use-polling.
-  - :use-polling: true compares the tree every :interval ms (default 100)
-    instead of listening to the operating system. Use for network and
+  - `:initial`: `true` reports what exists when the watch starts as `:add`
+    and `:add-dir` events. Default `false`.
+  - `:depth`: how many levels of subdirectories to enter. With `0`, only
+    the entries of the paths are watched. Default unlimited.
+  - `:await-write-finish`: `true`, or
+    `{:stability-threshold ms :poll-interval ms}`, holds `:add` and
+    `:change` for a file until its size and time stop changing for
+    `:stability-threshold` ms (default 2000, checked every 100). Default
+    `false`.
+  - `:atomic`: `true` hides editor temp files and reports a file replaced
+    by a rename as one `:change`. Default `true`, except with
+    `:use-polling`.
+  - `:use-polling`: `true` compares the tree every `:interval` ms (default
+    100) instead of listening to the operating system. Use for network and
     container file systems.
-  - :delay-ms: how long to collect changes to a path before reporting them.
-    Default 50.
-  - :persistent: true keeps the process alive until close. Default true.
-    With false the process can end while the watcher runs."
+  - `:delay-ms`: how long to collect changes to a path before reporting
+    them. Default 50.
+  - `:persistent`: `true` keeps the process alive until [[close]]. Default
+    `true`. With `false` the process can end while the watcher runs."
   ([paths f] (watch paths f nil))
   ([paths f opts]
    (let [paths (if (or (string? paths) (not (coll? paths))) [paths] (vec paths))
@@ -119,12 +122,12 @@
      (with-meta (->Watcher (mapv :given roots)) {::impl w}))))
 
 (defn close
-  "Stops watcher. No events follow. Returns nil."
+  "Stops `watcher`. No events follow. Returns `nil`."
   [watcher]
   (core/stop! (::impl (meta watcher))))
 
 (defn watched
-  "Returns a map from each watched directory, as given to watch, to the
-  sorted names of its entries."
+  "Returns a map from each directory `watcher` watches, as given to
+  [[watch]], to the sorted names of its entries."
   [watcher]
   (core/watched (::impl (meta watcher))))

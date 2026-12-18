@@ -30,4 +30,5 @@
                 (.interrupt t)
                 (.join t 5000)))
      :watch-dir! (fn [_])
+     :watch-file! (fn [_])
      :unwatch-dir! (fn [_])}))

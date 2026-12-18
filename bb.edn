@@ -1,7 +1,5 @@
 {:paths ["src" "bb"]
- :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}
-        io.github.borkdude/quickdoc
-        {:git/tag "v0.2.6" :git/sha "ce8678000afa5f835639dd7267dc191fd90495a2"}}
+ :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}}
  :tasks
  {:requires ([clojure.string :as str]
              [utils])
@@ -27,6 +25,8 @@
             :task (shell "clojure -M:test")}
 
   quickdoc {:doc "Generate API.md"
+            :extra-deps {io.github.borkdude/quickdoc
+                         {:git/tag "v0.2.6" :git/sha "ce8678000afa5f835639dd7267dc191fd90495a2"}}
             :requires ([quickdoc.api :as api])
             :task (api/quickdoc {:git/branch "main"
                                  :github/repo "https://github.com/babashka/filewatcher"

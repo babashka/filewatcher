@@ -29,7 +29,7 @@ Watch files and directories for changes, with the same events on every
 Function.
 
 Stops `watcher`. No events follow. Returns `nil`.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L124-L127">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L129-L132">Source</a></sub></p>
 
 ## <a name="babashka.filewatcher/watch">`watch`</a>
 ``` clojure
@@ -40,7 +40,8 @@ Function.
 
 Watches `paths` and calls `f` with an event map for each change.
   `paths` is one path or a collection of paths, each a file or a
-  directory. Returns a watcher. Pass it to [`close`](#babashka.filewatcher/close) to stop watching.
+  directory. A path that does not exist is watched once it appears.
+  Returns a watcher. Pass it to [`close`](#babashka.filewatcher/close) to stop watching.
 
   Events are maps with `:type` and `:path`. The `:path` starts with the
   watched path as given. The event types are:
@@ -69,14 +70,16 @@ Watches `paths` and calls `f` with an event map for each change.
   - `:atomic`: `true` hides editor temp files and reports a file replaced
     by a rename as one `:change`. Default `true`, except with
     `:use-polling`.
-  - `:use-polling`: `true` compares the tree every `:interval` ms (default
-    100) instead of listening to the operating system. Use for network and
-    container file systems.
+  - `:use-polling`: `true` compares the tree every `:interval` ms instead
+    of listening to the operating system. Use for network and container
+    file systems.
+  - `:interval`: ms between two polls, and between two checks of a missing
+    path. Default 100.
   - `:delay-ms`: how long to collect changes to a path before reporting
     them. Default 50.
   - `:persistent`: `true` keeps the process alive until [`close`](#babashka.filewatcher/close). Default
     `true`. With `false` the process can end while the watcher runs.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L49-L122">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L49-L127">Source</a></sub></p>
 
 ## <a name="babashka.filewatcher/watched">`watched`</a>
 ``` clojure
@@ -86,4 +89,4 @@ Function.
 
 Returns a map from each directory `watcher` watches, as given to
   [`watch`](#babashka.filewatcher/watch), to the sorted names of its entries.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L129-L133">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L134-L138">Source</a></sub></p>

@@ -59,6 +59,11 @@
         rel
         (join given rel)))))
 
+(defn root-at
+  "Returns the root whose path is path."
+  [w path]
+  (some #(when (= (:abs %) path) %) (:roots w)))
+
 (defn root-of [w path]
   (some (fn [r] (when (or (= (:abs r) path)
                           (str/starts-with? path (:prefix r)))
@@ -115,12 +120,72 @@
 ;; file-roots: abs file -> stat
 ;; held: abs file -> deadline, an unlink that :atomic holds back
 ;; awf: abs file -> {:type :add|:change :last stat :since ms :due ms}
+;; missing: abs root -> {:root r :due ms}, a root that does not exist
 
 (defn descend? [w level]
   (let [d (:depth w)]
     (or (nil? d) (<= level d))))
 
-(declare scan-dir!)
+(declare scan-dir! refresh-file-root!)
+
+(defn mark-missing! [w root]
+  (swap! (:missing w) assoc (:abs root)
+         {:root root :due (+ (System/currentTimeMillis) (:interval w))}))
+
+(defn adopt!
+  "Makes root r own the watched directory dir at level and every watched
+  directory below it, except other roots. Enters the subdirectories that
+  the new levels allow and that are not watched yet."
+  [w r dir level]
+  (swap! (:tree w) update dir assoc :root r :level level)
+  (doseq [[name st] (sort-by key (:entries (get @(:tree w) dir)))
+          :when (:dir? st)
+          :let [path (join dir name)
+                node (get @(:tree w) path)]]
+    (cond
+      (root-at w path) nil
+      node (adopt! w r path (inc level))
+      (and (descend? w (inc level)) (not (ignored? w r path)))
+      (do ((:watch-dir! (:backend w)) path)
+          (swap! (:tree w) assoc path {:root r :level (inc level) :entries {}})
+          (scan-dir! w path false)))))
+
+(defn watch-root!
+  "Starts watching root r, which exists with stat st. Outside the first
+  scan a directory root reports :add-dir, unless report? is false."
+  ([w r st] (watch-root! w r st true))
+  ([w r st report?]
+   (let [abs (:abs r)
+         backend (:backend w)]
+     (swap! (:missing w) dissoc abs)
+     (cond
+       ;; another root already watches this directory: take it over
+       (and (:dir? st) (contains? @(:tree w) abs))
+       (adopt! w r abs 0)
+
+       (:dir? st)
+       (do ((:watch-dir! backend) abs)
+           (swap! (:tree w) assoc abs {:root r :level 0 :entries {}})
+           (when (and report? (not @(:initial w)))
+             (emit! w :add-dir r abs))
+           (scan-dir! w abs false))
+
+       :else
+       (do ((:watch-file! backend) abs)
+           (refresh-file-root! w abs))))))
+
+(defn check-missing!
+  "Starts watching each missing root that exists now, or checks it again
+  after :interval ms. With path, checks that root now."
+  ([w now]
+   (doseq [[path {:keys [due]}] (sort-by key @(:missing w))
+           :when (<= due now)]
+     (check-missing! w now path)))
+  ([w now path]
+   (when-let [{:keys [root]} (get @(:missing w) path)]
+     (if-let [st (stat path)]
+       (watch-root! w root st)
+       (swap! (:missing w) assoc-in [path :due] (+ now (:interval w)))))))
 
 (defn cancel-hold! [w path]
   (let [held (:held w)]
@@ -146,7 +211,21 @@
   (let [path (join dir name)
         {:keys [root level]} (get @(:tree w) dir)]
     (when-not (ignored? w root path)
-      (if (:dir? st)
+      (cond
+        ;; a root of its own already watches it. Outside the first scan
+        ;; that root reported it, the first scan never reports a root
+        (and (:dir? st) (contains? @(:tree w) path))
+        (do (swap! (:tree w) assoc-in [dir :entries name] st)
+            (when @(:initial w)
+              (emit! w :add-dir root path)))
+
+        ;; a root of its own that came back: it counts its own levels
+        (and (:dir? st) (root-at w path))
+        (do (swap! (:tree w) assoc-in [dir :entries name] st)
+            (emit! w :add-dir root path)
+            (watch-root! w (root-at w path) st false))
+
+        (:dir? st)
         (do
           (swap! (:tree w) assoc-in [dir :entries name] st)
           (emit! w :add-dir root path)
@@ -154,6 +233,8 @@
             ((:watch-dir! (:backend w)) path)
             (swap! (:tree w) assoc path {:root root :level (inc level) :entries {}})
             (scan-dir! w path false)))
+
+        :else
         (do
           (swap! (:tree w) assoc-in [dir :entries name] st)
           (if (cancel-hold! w path)
@@ -226,11 +307,14 @@
         (let [parent (some-> (fs/parent dir) str)]
           (if (contains? @(:tree w) parent)
             (remove-node! w parent (fs/file-name dir))
-            ;; a root: empty it and report it, but keep watching the path
+            ;; a root: empty it, report it, and wait for it to come back
             (do (doseq [name (sort (keys known))]
                   (remove-node! w dir name false))
                 (release-held-under! w dir)
-                (emit! w :unlink-dir (:root node) dir))))
+                ((:unwatch-dir! (:backend w)) dir)
+                (swap! (:tree w) dissoc dir)
+                (emit! w :unlink-dir (:root node) dir)
+                (mark-missing! w (:root node)))))
         (do
           (doseq [name (sort (keys known))
                   :when (not (contains? now name))]
@@ -248,13 +332,18 @@
                   (file-event! w :change (:root node) (join dir name) st)))))))))
 
 (defn refresh-file-root! [w path]
-  (let [root (root-of w path)
+  (let [root (root-at w path)
         old (get @(:file-roots w) path)
         st (stat path)]
     (cond
       (and (nil? old) (nil? st)) nil
       (nil? st) (do (swap! (:file-roots w) dissoc path)
-                    (unlink-file! w root path true))
+                    (unlink-file! w root path true)
+                    (mark-missing! w root))
+      (:dir? st) (do (when old
+                       (swap! (:file-roots w) dissoc path)
+                       (unlink-file! w root path false))
+                     (watch-root! w root st))
       (nil? old) (do (swap! (:file-roots w) assoc path st)
                      (if (cancel-hold! w path)
                        (file-event! w :change root path st)
@@ -268,8 +357,9 @@
   [w path subtree?]
   (let [tree @(:tree w)]
     (cond
+      (contains? @(:missing w) path) (check-missing! w (System/currentTimeMillis) path)
       (contains? tree path) (scan-dir! w path subtree?)
-      (some #(= path (:abs %)) (:roots w)) (refresh-file-root! w path)
+      (root-at w path) (refresh-file-root! w path)
       :else
       (let [dir (some-> (fs/parent path) str)
             name (fs/file-name path)]
@@ -295,10 +385,12 @@
 (defn earliest-due [w]
   (let [dues (concat (map :due (vals @(:pending w)))
                      (map :due (vals @(:held w)))
-                     (map :due (vals @(:awf w))))]
+                     (map :due (vals @(:awf w)))
+                     (map :due (vals @(:missing w))))]
     (when (seq dues) (reduce min dues))))
 
 (defn process-due! [w now]
+  (check-missing! w now)
   ;; hints, in path order so the events of one batch are deterministic
   (let [due (into (sorted-map)
                   (filter (fn [[_ v]] (<= (:due v) now)))
@@ -369,11 +461,9 @@
 
 (defn initial-scan! [w]
   (doseq [r (:roots w)]
-    (if (:dir? r)
-      (do ((:watch-dir! (:backend w)) (:abs r))
-          (swap! (:tree w) assoc (:abs r) {:root r :level 0 :entries {}})
-          (scan-dir! w (:abs r) false))
-      (refresh-file-root! w (:abs r))))
+    (if-let [st (stat (:abs r))]
+      (watch-root! w r st)
+      (mark-missing! w r)))
   (reset! (:initial w) false)
   (deliver! w {:type :ready}))
 

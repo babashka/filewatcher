@@ -39,13 +39,23 @@
                           kFSEventStreamEventFlagKernelDropped
                           kFSEventStreamEventFlagRootChanged))
 
+(defn real-path
+  "Returns the real path of path. For a path that does not exist, the real
+  path of its nearest existing parent with the rest appended."
+  [path]
+  (if (fs/exists? path)
+    (str (fs/real-path path))
+    (if-let [parent (fs/parent path)]
+      (str (fs/path (real-path (str parent)) (str (fs/file-name path))))
+      path)))
+
 (defn real-roots
   "FSEvents reports resolved paths (/private/tmp for /tmp). Pairs each
   root's real path with the path the user gave, longest first."
   [roots]
   (->> roots
        (map (fn [{:keys [abs]}]
-              [(str (fs/real-path abs)) abs]))
+              [(real-path abs) abs]))
        (sort-by (fn [[real _]] (- (count real))))
        vec))
 
@@ -114,4 +124,5 @@
          (run! cf-release cfstrs)
          (.close arena)))
      :watch-dir! (fn [_])
+     :watch-file! (fn [_])
      :unwatch-dir! (fn [_])}))

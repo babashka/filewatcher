@@ -92,7 +92,7 @@ thread.
 | `:await-write-finish` | `true`, or `{:stability-threshold ms :poll-interval ms}`: hold `:add` and `:change` until the size and modification time stay the same for the threshold (default 2000 ms, checked every 100) | `false` |
 | `:atomic` | hide editor temporary files, such as names that end in `~` or `.swp`, and report a file replaced through a rename as one `:change` | `true`, `false` with polling |
 | `:use-polling` | compare the tree every `:interval` ms instead of listening to the operating system. Use it for network and container file systems. | `false` |
-| `:interval` | the polling interval in ms | `100` |
+| `:interval` | ms between two polls, and between two checks of a missing path | `100` |
 | `:delay-ms` | how long to collect changes to a path before reporting them | `50` |
 | `:persistent` | keep the process alive until `close` | `true` |
 

@@ -255,8 +255,120 @@
       (finally (fw/close w)))))
 
 (deftest missing-path-test
-  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
-                        (fw/watch (p (temp-dir) "nope") identity))))
+  (testing "a missing directory reports :add-dir once it appears"
+    (let [dir (temp-dir)
+          later (p dir "later")
+          f (p later "a.txt")]
+      (with-watch [events w later {}]
+        (is (= {} (fw/watched w)))
+        (fs/create-dirs later)
+        (is (wait-for events #(= [:add-dir] (of-path % later))))
+        (spit f "a")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:add-dir :add] (types (settle events)))))))
+  (testing "a missing file reports :add once it appears"
+    (let [dir (temp-dir)
+          f (p dir "later.txt")]
+      (with-watch [events w f {}]
+        (spit f "x")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:add] (types (settle events)))))))
+  (testing "a removed directory reports :add-dir once it comes back"
+    (let [dir (temp-dir)
+          sub (p dir "sub")
+          f (p sub "b.txt")]
+      (fs/create-dirs sub)
+      (with-watch [events w sub {}]
+        (fs/delete sub)
+        (is (wait-for events #(= [:unlink-dir] (of-path % sub))))
+        (fs/create-dirs sub)
+        (is (wait-for events #(= [:unlink-dir :add-dir] (of-path % sub))))
+        (spit f "b")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:unlink-dir :add-dir :add] (types (settle events)))))))
+  (testing "a removed file reports :add once it comes back"
+    (let [dir (temp-dir)
+          f (p dir "f.txt")]
+      (spit f "1")
+      (with-watch [events w f {}]
+        (fs/delete f)
+        (is (wait-for events #(= [:unlink] (of-path % f))))
+        (spit f "22")
+        (is (wait-for events #(= [:unlink :add] (of-path % f)))))))
+  (testing "a file that turns into a directory reports what the directory holds"
+    (let [dir (temp-dir)
+          f (p dir "f")
+          g (p f "g.txt")]
+      (spit f "1")
+      (with-watch [events w f {}]
+        (fs/delete f)
+        (fs/create-dirs f)
+        (spit g "g")
+        (is (wait-for events #(= [:add] (of-path % g)))))))
+  (testing "a missing root inside another root reports each event once"
+    (let [dir (temp-dir)
+          a (p dir "a")
+          b (p a "b")
+          x (p b "x.txt")]
+      (fs/create-dirs a)
+      (with-watch [events w [a b] {}]
+        (fs/create-dirs b)
+        (spit x "x")
+        (is (wait-for events #(= [:add] (of-path % x))))
+        (Thread/sleep 600)
+        (let [n (count @events)]
+          (Thread/sleep 500)
+          (is (= n (count @events)) "no more events after the directory appeared"))
+        (is (= [:add-dir] (of-path @events b)))
+        (is (= [:add] (of-path @events x))))))
+  (testing "an inner root counts :depth from itself"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")
+            x (p b "c" "x.txt")]
+        (fs/create-dirs (p b "c"))
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
+          (spit x "x")
+          (is (wait-for events #(= [:add] (of-path % x))) (name order))))))
+  (testing "with :initial true an inner root is reported once"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")]
+        (fs/create-dirs b)
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:initial true}]
+          (is (= [:add-dir] (of-path (settle events) b)) (name order))))))
+  (testing "an inner root that is removed and comes back counts :depth from itself"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")
+            c (p b "c")
+            x (p c "x.txt")]
+        (fs/create-dirs c)
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
+          (fs/delete-tree b)
+          (is (wait-for events #(some #{:unlink-dir} (of-path % b))) (name order))
+          (fs/create-dirs c)
+          (Thread/sleep 300)
+          (spit x "x")
+          (is (wait-for events #(= [:add] (of-path % x))) (name order)))))))
+
+(deftest replaced-file-root-test
+  (let [dir (temp-dir)
+        f (p dir "f.txt")
+        tmp (p dir "f.txt.tmp")]
+    (spit f "1")
+    (with-watch [events w f {}]
+      (Thread/sleep 1100)
+      (spit tmp "22")
+      (fs/move tmp f {:replace-existing true :atomic-move true})
+      (is (wait-for events #(= [:change] (of-path % f))))
+      (Thread/sleep 1100)
+      (spit f "333")
+      (is (wait-for events #(= [:change :change] (of-path % f)))
+          "the file is still watched after the rename"))))
 
 (deftest linked-root-test
   (testing "a link to a directory reports changes under the link"
@@ -282,5 +394,5 @@
     (let [dir (temp-dir)
           ln (p dir "ln")]
       (fs/create-sym-link ln (p dir "nope"))
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"broken symbolic link"
                             (fw/watch ln identity))))))

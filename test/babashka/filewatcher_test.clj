@@ -331,6 +331,14 @@
         (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
           (spit x "x")
           (is (wait-for events #(= [:add] (of-path % x))) (name order))))))
+  (testing "with :initial true an inner root is reported once"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")]
+        (fs/create-dirs b)
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:initial true}]
+          (is (= [:add-dir] (of-path (settle events) b)) (name order))))))
   (testing "an inner root that is removed and comes back counts :depth from itself"
     (doseq [order [:outer-first :inner-first]]
       (let [dir (temp-dir)

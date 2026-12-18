@@ -152,26 +152,27 @@
 
 (defn watch-root!
   "Starts watching root r, which exists with stat st. Outside the first
-  scan a directory root reports :add-dir."
-  [w r st]
-  (let [abs (:abs r)
-        backend (:backend w)]
-    (swap! (:missing w) dissoc abs)
-    (cond
-      ;; another root already watches this directory: take it over
-      (and (:dir? st) (contains? @(:tree w) abs))
-      (adopt! w r abs 0)
+  scan a directory root reports :add-dir, unless report? is false."
+  ([w r st] (watch-root! w r st true))
+  ([w r st report?]
+   (let [abs (:abs r)
+         backend (:backend w)]
+     (swap! (:missing w) dissoc abs)
+     (cond
+       ;; another root already watches this directory: take it over
+       (and (:dir? st) (contains? @(:tree w) abs))
+       (adopt! w r abs 0)
 
-      (:dir? st)
-      (do ((:watch-dir! backend) abs)
-          (swap! (:tree w) assoc abs {:root r :level 0 :entries {}})
-          (when-not @(:initial w)
-            (emit! w :add-dir r abs))
-          (scan-dir! w abs false))
+       (:dir? st)
+       (do ((:watch-dir! backend) abs)
+           (swap! (:tree w) assoc abs {:root r :level 0 :entries {}})
+           (when (and report? (not @(:initial w)))
+             (emit! w :add-dir r abs))
+           (scan-dir! w abs false))
 
-      :else
-      (do ((:watch-file! backend) abs)
-          (refresh-file-root! w abs)))))
+       :else
+       (do ((:watch-file! backend) abs)
+           (refresh-file-root! w abs))))))
 
 (defn check-missing!
   "Starts watching each missing root that exists now, or checks it again
@@ -211,14 +212,18 @@
         {:keys [root level]} (get @(:tree w) dir)]
     (when-not (ignored? w root path)
       (cond
-        ;; a root of its own already watches it and reported it
+        ;; a root of its own already watches it. Outside the first scan
+        ;; that root reported it, the first scan never reports a root
         (and (:dir? st) (contains? @(:tree w) path))
-        (swap! (:tree w) assoc-in [dir :entries name] st)
+        (do (swap! (:tree w) assoc-in [dir :entries name] st)
+            (when @(:initial w)
+              (emit! w :add-dir root path)))
 
         ;; a root of its own that came back: it counts its own levels
         (and (:dir? st) (root-at w path))
         (do (swap! (:tree w) assoc-in [dir :entries name] st)
-            (watch-root! w (root-at w path) st))
+            (emit! w :add-dir root path)
+            (watch-root! w (root-at w path) st false))
 
         (:dir? st)
         (do

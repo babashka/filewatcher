@@ -5,7 +5,8 @@
   hint. A queue overflow asks for a full comparison of every root."
   {:no-doc true}
   (:require [babashka.ffi :as ffi :refer [defcfn]]
-            [babashka.filewatcher.impl.core :as core]))
+            [babashka.filewatcher.impl.core :as core]
+            [babashka.fs :as fs]))
 
 (defcfn inotify-init1 "inotify_init1" [:int] :int)
 (defcfn inotify-add-watch "inotify_add_watch" [:int :string :uint32] :int)
@@ -80,7 +81,13 @@
 
               :else
               (when-let [dir (get-in @wds [:by-wd wd])]
-                (core/hint! w (if name (core/join dir name) dir) false)))
+                (if name
+                  (core/hint! w (core/join dir name) false)
+                  (do (core/hint! w dir false)
+                      ;; the parent of a file root changed itself
+                      (doseq [r (:roots w)
+                              :when (= dir (some-> (fs/parent (:abs r)) str))]
+                        (core/hint! w (:abs r) false))))))
             (recur (+ off 16 len))))))))
 
 (defn make-backend [w _opts]
@@ -128,11 +135,14 @@
      (fn [path]
        (when-let [d @fd]
          (add-watch! w d wds path)))
-     ;; a file root is watched by itself: its records carry no name
+     ;; a file root is watched through its parent, so a file replaced by a
+     ;; rename is still seen: a watch on the file follows the old inode
      :watch-file!
      (fn [path]
        (when-let [d @fd]
-         (add-watch! w d wds path)))
+         (let [parent (str (fs/parent path))]
+           (when-not (get-in @wds [:by-path parent])
+             (add-watch! w d wds parent)))))
      :unwatch-dir!
      (fn [path]
        (when-let [d @fd]

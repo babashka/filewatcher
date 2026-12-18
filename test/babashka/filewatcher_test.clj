@@ -285,7 +285,53 @@
         (is (wait-for events #(= [:unlink-dir :add-dir] (of-path % sub))))
         (spit f "b")
         (is (wait-for events #(= [:add] (of-path % f))))
-        (is (= [:unlink-dir :add-dir :add] (types (settle events))))))))
+        (is (= [:unlink-dir :add-dir :add] (types (settle events)))))))
+  (testing "a removed file reports :add once it comes back"
+    (let [dir (temp-dir)
+          f (p dir "f.txt")]
+      (spit f "1")
+      (with-watch [events w f {}]
+        (fs/delete f)
+        (is (wait-for events #(= [:unlink] (of-path % f))))
+        (spit f "22")
+        (is (wait-for events #(= [:unlink :add] (of-path % f)))))))
+  (testing "a file that turns into a directory reports what the directory holds"
+    (let [dir (temp-dir)
+          f (p dir "f")
+          g (p f "g.txt")]
+      (spit f "1")
+      (with-watch [events w f {}]
+        (fs/delete f)
+        (fs/create-dirs f)
+        (spit g "g")
+        (is (wait-for events #(= [:add] (of-path % g)))))))
+  (testing "a missing root inside another root is reported a bounded number of times"
+    (let [dir (temp-dir)
+          a (p dir "a")
+          b (p a "b")]
+      (fs/create-dirs a)
+      (with-watch [events w [a b] {}]
+        (fs/create-dirs b)
+        (is (wait-for events #(seq (of-path % b))))
+        (Thread/sleep 600)
+        (let [n (count @events)]
+          (Thread/sleep 500)
+          (is (= n (count @events)) "no more events after the directory appeared"))))))
+
+(deftest replaced-file-root-test
+  (let [dir (temp-dir)
+        f (p dir "f.txt")
+        tmp (p dir "f.txt.tmp")]
+    (spit f "1")
+    (with-watch [events w f {}]
+      (Thread/sleep 1100)
+      (spit tmp "22")
+      (fs/move tmp f {:replace-existing true :atomic-move true})
+      (is (wait-for events #(= [:change] (of-path % f))))
+      (Thread/sleep 1100)
+      (spit f "333")
+      (is (wait-for events #(= [:change :change] (of-path % f)))
+          "the file is still watched after the rename"))))
 
 (deftest linked-root-test
   (testing "a link to a directory reports changes under the link"

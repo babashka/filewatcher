@@ -79,9 +79,11 @@
   - `:atomic`: `true` hides editor temp files and reports a file replaced
     by a rename as one `:change`. Default `true`, except with
     `:use-polling`.
-  - `:use-polling`: `true` compares the tree every `:interval` ms (default
-    100) instead of listening to the operating system. Use for network and
-    container file systems.
+  - `:use-polling`: `true` compares the tree every `:interval` ms instead
+    of listening to the operating system. Use for network and container
+    file systems.
+  - `:interval`: ms between two polls, and between two checks of a missing
+    path. Default 100.
   - `:delay-ms`: how long to collect changes to a path before reporting
     them. Default 50.
   - `:persistent`: `true` keeps the process alive until [[close]]. Default

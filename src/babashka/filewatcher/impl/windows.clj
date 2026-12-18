@@ -124,7 +124,7 @@
 (defn watch-root
   "Runs the read loop for one root until running is false. A directory
   root is watched recursively, a file root through its parent. While the
-  directory to watch does not exist, checks for it every 100 ms."
+  directory to watch does not exist, checks for it every :interval ms."
   [w arena running {:keys [abs]}]
   (loop []
     (when @running
@@ -134,7 +134,7 @@
           (do (read-dir! w arena running abs dir dir?)
               ;; the root may have changed: let the core compare it
               (when @running (core/hint! w abs true)))
-          (Thread/sleep 100))
+          (Thread/sleep (long (:interval w))))
         (recur)))))
 
 (defn make-backend [w _opts]

@@ -59,6 +59,11 @@
         rel
         (join given rel)))))
 
+(defn root-at
+  "Returns the root whose path is path."
+  [w path]
+  (some #(when (= (:abs %) path) %) (:roots w)))
+
 (defn root-of [w path]
   (some (fn [r] (when (or (= (:abs r) path)
                           (str/starts-with? path (:prefix r)))
@@ -115,7 +120,7 @@
 ;; file-roots: abs file -> stat
 ;; held: abs file -> deadline, an unlink that :atomic holds back
 ;; awf: abs file -> {:type :add|:change :last stat :since ms :due ms}
-;; missing: abs root -> ms of its next check, a root that does not exist
+;; missing: abs root -> {:root r :due ms}, a root that does not exist
 
 (defn descend? [w level]
   (let [d (:depth w)]
@@ -123,8 +128,9 @@
 
 (declare scan-dir! refresh-file-root!)
 
-(defn mark-missing! [w path]
-  (swap! (:missing w) assoc path (+ (System/currentTimeMillis) (:interval w))))
+(defn mark-missing! [w root]
+  (swap! (:missing w) assoc (:abs root)
+         {:root root :due (+ (System/currentTimeMillis) (:interval w))}))
 
 (defn watch-root!
   "Starts watching root r, which exists with stat st. Outside the first
@@ -146,13 +152,14 @@
   "Starts watching each missing root that exists now, or checks it again
   after :interval ms. With path, checks that root now."
   ([w now]
-   (doseq [[path due] (sort @(:missing w))
+   (doseq [[path {:keys [due]}] (sort-by key @(:missing w))
            :when (<= due now)]
      (check-missing! w now path)))
   ([w now path]
-   (if-let [st (stat path)]
-     (watch-root! w (root-of w path) st)
-     (swap! (:missing w) assoc path (+ now (:interval w))))))
+   (when-let [{:keys [root]} (get @(:missing w) path)]
+     (if-let [st (stat path)]
+       (watch-root! w root st)
+       (swap! (:missing w) assoc-in [path :due] (+ now (:interval w)))))))
 
 (defn cancel-hold! [w path]
   (let [held (:held w)]
@@ -265,7 +272,7 @@
                 ((:unwatch-dir! (:backend w)) dir)
                 (swap! (:tree w) dissoc dir)
                 (emit! w :unlink-dir (:root node) dir)
-                (mark-missing! w dir))))
+                (mark-missing! w (:root node)))))
         (do
           (doseq [name (sort (keys known))
                   :when (not (contains? now name))]
@@ -283,15 +290,18 @@
                   (file-event! w :change (:root node) (join dir name) st)))))))))
 
 (defn refresh-file-root! [w path]
-  (let [root (root-of w path)
+  (let [root (root-at w path)
         old (get @(:file-roots w) path)
         st (stat path)]
     (cond
       (and (nil? old) (nil? st)) nil
       (nil? st) (do (swap! (:file-roots w) dissoc path)
-                    ((:unwatch-dir! (:backend w)) path)
                     (unlink-file! w root path true)
-                    (mark-missing! w path))
+                    (mark-missing! w root))
+      (:dir? st) (do (when old
+                       (swap! (:file-roots w) dissoc path)
+                       (unlink-file! w root path false))
+                     (watch-root! w root st))
       (nil? old) (do (swap! (:file-roots w) assoc path st)
                      (if (cancel-hold! w path)
                        (file-event! w :change root path st)
@@ -307,7 +317,7 @@
     (cond
       (contains? @(:missing w) path) (check-missing! w (System/currentTimeMillis) path)
       (contains? tree path) (scan-dir! w path subtree?)
-      (some #(= path (:abs %)) (:roots w)) (refresh-file-root! w path)
+      (root-at w path) (refresh-file-root! w path)
       :else
       (let [dir (some-> (fs/parent path) str)
             name (fs/file-name path)]
@@ -334,7 +344,7 @@
   (let [dues (concat (map :due (vals @(:pending w)))
                      (map :due (vals @(:held w)))
                      (map :due (vals @(:awf w)))
-                     (vals @(:missing w)))]
+                     (map :due (vals @(:missing w))))]
     (when (seq dues) (reduce min dues))))
 
 (defn process-due! [w now]
@@ -411,7 +421,7 @@
   (doseq [r (:roots w)]
     (if-let [st (stat (:abs r))]
       (watch-root! w r st)
-      (mark-missing! w (:abs r))))
+      (mark-missing! w r)))
   (reset! (:initial w) false)
   (deliver! w {:type :ready}))
 

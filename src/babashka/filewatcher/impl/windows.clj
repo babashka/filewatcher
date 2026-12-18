@@ -95,7 +95,7 @@
       (let [event (create-event ffi/null 1 0 ffi/null)
             overlapped (ffi/alloc arena OVERLAPPED)
             buf (ffi/alloc arena buffer-size)
-            bytes (ffi/alloc arena 4)
+            bytes (ffi/alloc arena :uint32)
             fail (fn [what e]
                    (when (fs/directory? dir)
                      (throw (ex-info (str "filewatcher: " what " failed for " dir ": error " e)

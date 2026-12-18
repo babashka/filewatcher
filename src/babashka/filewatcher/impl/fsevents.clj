@@ -73,14 +73,13 @@
         on-events (fn [_stream _info n paths flags _ids]
                     ;; runs on the dispatch queue: only hand the paths over
                     (try
-                      (let [n (long n)
-                            paths (ffi/reinterpret paths (* 8 n))
-                            flags (ffi/reinterpret flags (* 4 n))]
-                        (dotimes [i n]
-                          (let [p (ffi/ptr->string (ffi/read paths :pointer (* 8 i)))
-                                f (ffi/read flags :uint32 (* 4 i))]
-                            (core/hint! w (unresolve reals p)
-                                        (pos? (bit-and f rescan-flags))))))
+                      (let [path-array [:array :pointer n]
+                            flag-array [:array :uint32 n]
+                            paths (ffi/read (ffi/reinterpret paths (ffi/sizeof path-array)) path-array)
+                            flags (ffi/read (ffi/reinterpret flags (ffi/sizeof flag-array)) flag-array)]
+                        (doseq [[p f] (map vector paths flags)]
+                          (core/hint! w (unresolve reals (ffi/ptr->string p))
+                                      (pos? (bit-and f rescan-flags)))))
                       (catch Throwable t
                         (core/error! w t))))]
     {:start!
@@ -90,9 +89,9 @@
              cfstrs (mapv (fn [{:keys [abs]}] (cf-string-create ffi/null abs kCFStringEncodingUTF8))
                           (:roots w))
              arr (with-open [a (ffi/confined-arena)]
-                   (let [vals (ffi/alloc a (* 8 (count cfstrs)))]
-                     (doseq [[i s] (map-indexed vector cfstrs)]
-                       (ffi/write vals :pointer s (* 8 i)))
+                   (let [t [:array :pointer (count cfstrs)]
+                         vals (ffi/alloc a t)]
+                     (ffi/write vals t cfstrs)
                      (cf-array-create ffi/null vals (count cfstrs)
                                       (ffi/find-symbol "kCFTypeArrayCallBacks"))))
              stream (stream-create ffi/null cb ffi/null arr kFSEventStreamEventIdSinceNow

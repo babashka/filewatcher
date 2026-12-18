@@ -6,8 +6,12 @@
 Watch files and directories from [babashka](https://babashka.org), with the
 same event types on macOS, Linux, and Windows. Modeled after
 [chokidar](https://github.com/paulmillr/chokidar), built on
-[babashka.ffi](https://github.com/babashka/ffi): FSEvents on macOS, inotify on
-Linux, `ReadDirectoryChangesW` on Windows, and polling everywhere.
+[babashka.ffi](https://github.com/babashka/ffi).
+
+A backend tells the watcher where something changed. Each operating system
+has its own: FSEvents on macOS, inotify on Linux, and `ReadDirectoryChangesW`
+on Windows. The polling backend works everywhere. Pass `:use-polling true`
+to use it.
 
 ## Status
 
@@ -65,9 +69,6 @@ a directory, and returns a watcher. Pass the watcher to `close` to stop it.
 
 The callback receives one event map at a time, in order, on the watcher's
 thread.
-
-The watcher keeps the process alive until `close`, on babashka and on the
-JVM. A script that only watches does not need `@(promise)`.
 
 ### Events
 

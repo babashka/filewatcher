@@ -16,7 +16,7 @@
 (defcfn c-close "close" [:int] :int)
 (defcfn errno-location "__errno_location" [] :pointer)
 
-(defn errno [] (ffi/read (ffi/reinterpret (errno-location) 4) :int))
+(defn errno [] (ffi/read (ffi/reinterpret (errno-location) (ffi/sizeof :int)) :int))
 
 (def IN_CLOEXEC 0x80000)
 (def IN_MODIFY 0x2)
@@ -40,6 +40,22 @@
 (def ENOSPC 28)
 
 (def buffer-size 65536)
+
+;; the file name of len bytes follows this header
+(def inotify_event
+  [:struct [[:wd :int]
+            [:mask :uint32]
+            [:cookie :uint32]
+            [:len :uint32]]])
+
+(def header-size (ffi/sizeof inotify_event))
+
+(def pollfd
+  [:struct [[:fd :int]
+            [:events :int16]
+            [:revents :int16]]])
+
+(def revents (ffi/place pollfd :revents))
 
 (defn add-watch! [w fd wds path]
   (let [wd (inotify-add-watch fd path mask)]
@@ -65,11 +81,9 @@
       (loop [off 0]
         (if-not (< off n)
           true
-          (let [wd (ffi/read buf :int off)
-                m (ffi/read buf :uint32 (+ off 4))
-                len (ffi/read buf :uint32 (+ off 12))
+          (let [{wd :wd m :mask len :len} (ffi/read buf inotify_event off)
                 name (when (pos? len)
-                       (let [s (ffi/ptr->string (ffi/slice buf (+ off 16) len) len)]
+                       (let [s (ffi/ptr->string (ffi/slice buf (+ off header-size) len) len)]
                          (when-not (= "" s) s)))]
             (cond
               (pos? (bit-and m IN_Q_OVERFLOW))
@@ -88,7 +102,7 @@
                       (doseq [r (:roots w)
                               :when (= dir (some-> (fs/parent (:abs r)) str))]
                         (core/hint! w (:abs r) false))))))
-            (recur (+ off 16 len))))))))
+            (recur (+ off header-size len))))))))
 
 (defn make-backend [w _opts]
   (let [arena (ffi/shared-arena)
@@ -104,16 +118,14 @@
          (reset! fd d)
          (reset! running true)
          (let [buf (ffi/alloc arena buffer-size)
-               pollfd (ffi/alloc arena 8)
+               pfd (ffi/alloc arena pollfd)
                t (Thread. (fn []
-                            (ffi/write pollfd :int d 0)
-                            (ffi/write pollfd :int16 POLLIN 4)
                             (try
                               (loop []
                                 (when @running
-                                  (ffi/write pollfd :int16 0 6)
-                                  (let [rc (c-poll pollfd 1 200)]
-                                    (if (and (pos? rc) (pos? (bit-and (ffi/read pollfd :int16 6) POLLIN)))
+                                  (ffi/write pfd pollfd {:fd d :events POLLIN :revents 0})
+                                  (let [rc (c-poll pfd 1 200)]
+                                    (if (and (pos? rc) (pos? (bit-and (ffi/read pfd revents) POLLIN)))
                                       (when (read-events! w d buf wds) (recur))
                                       (recur)))))
                               (catch Throwable t

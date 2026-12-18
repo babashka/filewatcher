@@ -48,13 +48,28 @@
     (ffi/write p :int16 0 (count bytes))
     p))
 
+(def OVERLAPPED
+  [:struct [[:internal :uint64]
+            [:internal-high :uint64]
+            [:offset :uint32]
+            [:offset-high :uint32]
+            [:event :pointer]]])
+
+;; the UTF-16 file name follows this header
+(def FILE_NOTIFY_INFORMATION
+  [:struct [[:next-entry-offset :uint32]
+            [:action :uint32]
+            [:file-name-length :uint32]]])
+
+(def header-size (ffi/sizeof FILE_NOTIFY_INFORMATION))
+
 (defn read-records!
   "Hands every FILE_NOTIFY_INFORMATION record in buf to the core."
   [w root-abs buf n]
   (loop [off 0]
-    (let [next (ffi/read buf :uint32 off)
-          len (ffi/read buf :uint32 (+ off 8))
-          name (String. ^bytes (ffi/read-array buf :byte len (+ off 12)) "UTF-16LE")]
+    (let [{next :next-entry-offset len :file-name-length}
+          (ffi/read buf FILE_NOTIFY_INFORMATION off)
+          name (String. ^bytes (ffi/read-array buf :byte len (+ off header-size)) "UTF-16LE")]
       (core/hint! w (core/join root-abs name) false)
       (when (and (pos? next) (< (+ off next) n))
         (recur (+ off next))))))
@@ -78,21 +93,18 @@
         (throw (ex-info (str "filewatcher: CreateFileW failed for " dir ": error " (get-last-error))
                         {:path dir})))
       (let [event (create-event ffi/null 1 0 ffi/null)
-            ;; OVERLAPPED: Internal, InternalHigh, Offset+OffsetHigh, hEvent
-            overlapped (ffi/alloc arena 32)
+            overlapped (ffi/alloc arena OVERLAPPED)
             buf (ffi/alloc arena buffer-size)
             bytes (ffi/alloc arena 4)
             fail (fn [what e]
                    (when (fs/directory? dir)
                      (throw (ex-info (str "filewatcher: " what " failed for " dir ": error " e)
                                      {:path dir}))))]
-        (ffi/write overlapped :pointer event 24)
         (try
           (loop []
             (when @running
-              (ffi/write overlapped :long 0 0)
-              (ffi/write overlapped :long 0 8)
-              (ffi/write overlapped :long 0 16)
+              (ffi/write overlapped OVERLAPPED
+                         {:internal 0 :internal-high 0 :offset 0 :offset-high 0 :event event})
               (if (zero? (read-directory-changes h buf buffer-size (if dir? 1 0) notify-filter
                                                  bytes overlapped ffi/null))
                 (fail "ReadDirectoryChangesW" (get-last-error))

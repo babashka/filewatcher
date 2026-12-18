@@ -10,6 +10,7 @@
 
       (fw/close w)"
   (:require [babashka.filewatcher.impl.core :as core]
+            [babashka.filewatcher.impl.polling :as polling]
             [babashka.fs :as fs]
             [clojure.string :as str]))
 
@@ -22,15 +23,15 @@
           (str/starts-with? name "Windows") :windows
           :else :other)))
 
+(def ^:private os-backend
+  (case os
+    :mac (requiring-resolve 'babashka.filewatcher.impl.fsevents/make-backend)
+    :linux (requiring-resolve 'babashka.filewatcher.impl.inotify/make-backend)
+    :windows (requiring-resolve 'babashka.filewatcher.impl.windows/make-backend)
+    polling/make-backend))
+
 (defn- backend-fn [{:keys [use-polling]}]
-  (requiring-resolve
-   (if use-polling
-     'babashka.filewatcher.impl.polling/make-backend
-     (case os
-       :mac 'babashka.filewatcher.impl.fsevents/make-backend
-       :linux 'babashka.filewatcher.impl.inotify/make-backend
-       :windows 'babashka.filewatcher.impl.windows/make-backend
-       'babashka.filewatcher.impl.polling/make-backend))))
+  (if use-polling polling/make-backend os-backend))
 
 (defn- root [p]
   (let [given (str p)

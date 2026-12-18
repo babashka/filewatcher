@@ -108,6 +108,8 @@ entries:
 Unlike chokidar, `:initial` defaults to `false` and symbolic links are not
 followed.
 
+## [API](API.md)
+
 ## Migrating from pods
 
 To migrate from `pod-babashka-fswatcher` or `pod-babashka-filewatcher`,

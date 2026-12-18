@@ -1,5 +1,7 @@
 {:paths ["src" "bb"]
- :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}}
+ :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}
+        io.github.borkdude/quickdoc
+        {:git/tag "v0.2.6" :git/sha "ce8678000afa5f835639dd7267dc191fd90495a2"}}
  :tasks
  {:requires ([clojure.string :as str]
              [utils])
@@ -23,6 +25,14 @@
                 :org.babashka/cli {:coerce {:nses [:symbol] :vars [:symbol]}}}
   test:jvm {:doc "Run the tests on the JVM with org.babashka/ffi from Clojars."
             :task (shell "clojure -M:test")}
+
+  quickdoc {:doc "Generate API.md"
+            :requires ([quickdoc.api :as api])
+            :task (api/quickdoc {:git/branch "main"
+                                 :github/repo "https://github.com/babashka/filewatcher"
+                                 :toc true
+                                 :var-links true
+                                 :var-pattern :wikilinks})}
 
   bump-release
   {:doc "Bump release counter and turn the Unreleased changelog header into the new version"

@@ -22,7 +22,7 @@ this behavior such that you get a unified cross-platform API.
 Add the library to `bb.edn` or `deps.edn`:
 
 ```clojure
-{:deps {org.babashka/filewatcher {:mvn/version "0.1.0"}}}
+{:deps {org.babashka/filewatcher {:mvn/version "0.1.1"}}}
 ```
 
 ### On the JVM
@@ -34,7 +34,7 @@ manifest attribute in an uberjar.
 For example, in `deps.edn`:
 
 ```clojure
-{:deps {org.babashka/filewatcher {:mvn/version "0.1.0"}}
+{:deps {org.babashka/filewatcher {:mvn/version "0.1.1"}}
  :aliases {:run {:jvm-opts ["--enable-native-access=ALL-UNNAMED"]}}}
 ```
 

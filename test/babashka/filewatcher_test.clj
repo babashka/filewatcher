@@ -330,6 +330,21 @@
         (fs/create-dirs (p b "c"))
         (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
           (spit x "x")
+          (is (wait-for events #(= [:add] (of-path % x))) (name order))))))
+  (testing "an inner root that is removed and comes back counts :depth from itself"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")
+            c (p b "c")
+            x (p c "x.txt")]
+        (fs/create-dirs c)
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
+          (fs/delete-tree b)
+          (is (wait-for events #(some #{:unlink-dir} (of-path % b))) (name order))
+          (fs/create-dirs c)
+          (Thread/sleep 300)
+          (spit x "x")
           (is (wait-for events #(= [:add] (of-path % x))) (name order)))))))
 
 (deftest replaced-file-root-test

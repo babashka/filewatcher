@@ -215,6 +215,11 @@
         (and (:dir? st) (contains? @(:tree w) path))
         (swap! (:tree w) assoc-in [dir :entries name] st)
 
+        ;; a root of its own that came back: it counts its own levels
+        (and (:dir? st) (root-at w path))
+        (do (swap! (:tree w) assoc-in [dir :entries name] st)
+            (watch-root! w (root-at w path) st))
+
         (:dir? st)
         (do
           (swap! (:tree w) assoc-in [dir :entries name] st)

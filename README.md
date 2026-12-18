@@ -108,8 +108,14 @@ path against what it kept. This normalizes the events across backends.
 | `:delay-ms` | how long to collect changes to a path before reporting them | `50` |
 | `:persistent` | keep the process alive until `close` | `true` |
 
-The `watched` function returns what the watcher knows. It maps each watched
-directory to the names in that directory.
+Pass the watcher to `watched` to see the directories it watches and their
+entries:
+
+```clojure
+(def w (fw/watch "src" prn))
+(fw/watched w)
+;; => {"src" ["a.clj" "sub"], "src/sub" ["b.clj"]}
+```
 
 The options and their defaults are chokidar's, with two exceptions.
 

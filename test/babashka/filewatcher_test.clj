@@ -257,3 +257,30 @@
 (deftest missing-path-test
   (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
                         (fw/watch (p (temp-dir) "nope") identity))))
+
+(deftest linked-root-test
+  (testing "a link to a directory reports changes under the link"
+    (let [dir (temp-dir)
+          real (p dir "real")
+          ln (p dir "ln")]
+      (fs/create-dirs real)
+      (fs/create-sym-link ln real)
+      (with-watch [events w ln {}]
+        (spit (fs/file real "a.txt") "a")
+        (is (wait-for events #(= [:add] (of-path % (p ln "a.txt"))))))))
+  (testing "a link to a file reports changes to the target"
+    (let [dir (temp-dir)
+          target (p dir "target.txt")
+          ln (p dir "ln.txt")]
+      (spit target "1")
+      (fs/create-sym-link ln target)
+      (with-watch [events w ln {}]
+        (Thread/sleep 1100)
+        (spit target "22")
+        (is (wait-for events #(= [:change] (of-path % ln)))))))
+  (testing "a dangling link throws"
+    (let [dir (temp-dir)
+          ln (p dir "ln")]
+      (fs/create-sym-link ln (p dir "nope"))
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
+                            (fw/watch ln identity))))))

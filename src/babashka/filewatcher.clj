@@ -41,7 +41,10 @@
 (defn- root [p]
   (let [given (str p)
         abs (str (fs/normalize (fs/absolutize given)))
-        st (core/stat abs)]
+        abs (if (fs/sym-link? abs)
+              (try (str (fs/real-path abs)) (catch java.io.IOException _ nil))
+              abs)
+        st (some-> abs core/stat)]
     (when-not st
       (throw (ex-info (str "filewatcher: no such file or directory: " given) {:path given})))
     {:given given :abs abs :prefix (str abs fs/file-separator) :dir? (:dir? st)}))

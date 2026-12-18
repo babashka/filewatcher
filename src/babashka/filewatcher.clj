@@ -5,16 +5,10 @@
       (require '[babashka.filewatcher :as fw])
 
       (def w (fw/watch \"src\" (fn [event] (prn event))))
-      ;; {:type :add, :path \"src/app.clj\"}
       ;; {:type :ready}
       ;; {:type :change, :path \"src/app.clj\"}
 
-      (fw/close w)
-
-  The backend is FSEvents on macOS, inotify on Linux, ReadDirectoryChangesW
-  on Windows, and a timer with :use-polling. The events come from a
-  comparison of the file system with a tree the watcher keeps, so every
-  backend reports the same events for the same changes."
+      (fw/close w)"
   (:require [babashka.filewatcher.impl.core :as core]
             [babashka.fs :as fs]
             [clojure.string :as str]))
@@ -54,10 +48,10 @@
 (defn watch
   "Watches paths and calls f with an event map for each change. paths is
   one path or a collection of paths, each a file or a directory. Returns a
-  watcher for close.
+  watcher. Pass it to close to stop watching.
 
-  Events are maps with :type and :path. The path is the watched path as
-  given, with the part below it added. The event types are:
+  Events are maps with :type and :path. :path starts with the watched path
+  as given. The event types are:
 
   - :add, :change, :unlink for a file
   - :add-dir, :unlink-dir for a directory
@@ -124,13 +118,12 @@
      (with-meta (->Watcher (mapv :given roots)) {::impl w}))))
 
 (defn close
-  "Stops a watcher from watch and releases what it held. No events follow.
-  Returns nil."
+  "Stops watcher. No events follow. Returns nil."
   [watcher]
   (core/stop! (::impl (meta watcher))))
 
 (defn watched
-  "Returns a map of each watched directory, as the user sees it, to the
+  "Returns a map from each watched directory, as given to watch, to the
   sorted names of its entries."
   [watcher]
   (core/watched (::impl (meta watcher))))

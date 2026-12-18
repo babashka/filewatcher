@@ -146,6 +146,35 @@ arrangement, and following links by default is how a watcher walks into
 a tree it was never pointed at. It also costs what chokidar pays for it:
 cycle detection and the de-duplication of a path reachable two ways.
 `:follow-symlinks true` stats through links for anyone who wants that.
+
+Update, 2026-12-18: `:follow-symlinks` is removed before the first
+release. The watcher never follows symbolic links. A probe on macOS showed
+that `true` only changed `stat`:
+
+| case | FSEvents | polling |
+|---|---|---|
+| directory link to a target outside the root, edit in the target | no event | `:change` under the link |
+| file link to a target outside the root, edit the target | no event | `:change` on the link |
+| link to a directory inside the root, edit the real file | one event | two events, one per path |
+| `root/d/up -> root`, add `root/x.txt` | walk stops at the OS link limit, about 40 levels | about 40 `:add` events |
+
+Following links properly needs a loop guard, link targets registered with
+each native backend, and tests on every backend. The option goes until
+someone asks for it. Checked against the source of each watcher's main
+branch on 2026-12-18:
+
+| watcher | follows by default | option |
+|---|---|---|
+| chokidar | yes | `followSymlinks`, loop guard through the links it has followed |
+| notify (Rust) | yes | `Config::with_follow_symlinks` for inotify, kqueue and poll, loop guard through ancestors |
+| watchdog (Python) | no | `follow_symlink=False` on `schedule` |
+| @parcel/watcher | no | none: `lstat`, `IN_DONT_FOLLOW`, `O_NOFOLLOW` |
+| Watchman | no | none: queries do not consider link targets |
+| directory-watcher | no | none: `NOFOLLOW_LINKS` |
+| fsnotify | mixed per backend | none |
+
+notify's ancestor check is the simplest loop guard to copy if the option
+returns.
 `atomic` is a smaller difference: chokidar turns it off under FSEvents,
 we keep it on everywhere, because the same rename must produce the same
 events on every backend.

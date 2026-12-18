@@ -95,7 +95,7 @@ does not change that.
 Ignore files above the watched root are not read. git reads them up to the
 repository root. Watching `src` under a repository whose top-level
 `.gitignore` names `/src/generated` would mean reading a tree the watcher was
-not pointed at, which is the objection that made `:follow-symlinks` false in
+not pointed at, which is the objection against following symbolic links in
 ADR 0001. The caller seeds the root's rules instead.
 
 The ignore file is reported like any other file. git tracks `.gitignore`.

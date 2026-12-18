@@ -41,7 +41,7 @@
 (defn- root [p]
   (let [given (str p)
         abs (str (fs/normalize (fs/absolutize given)))
-        st (core/stat abs false)]
+        st (core/stat abs)]
     (when-not st
       (throw (ex-info (str "filewatcher: no such file or directory: " given) {:path given})))
     {:given given :abs abs :prefix (str abs fs/file-separator) :dir? (:dir? st)}))
@@ -71,10 +71,6 @@
     :add-dir events. Default false.
   - :depth: how many levels of subdirectories to enter. 0 watches only the
     entries of the paths. Default unlimited.
-  - :follow-symlinks: true follows symbolic links when it reads file data,
-    so a link is watched as the file it points at. Default false, unlike
-    chokidar: a watcher that follows links can walk into a tree it was
-    never pointed at.
   - :await-write-finish: true, or {:stability-threshold ms :poll-interval ms},
     holds :add and :change for a file until its size and time stop changing
     for stability-threshold ms (default 2000, checked every 100). Default
@@ -93,8 +89,7 @@
    (let [paths (if (or (string? paths) (not (coll? paths))) [paths] (vec paths))
          _ (when (empty? paths)
              (throw (ex-info "filewatcher: watch needs at least one path" {})))
-         opts (merge {:follow-symlinks false
-                      :atomic (not (:use-polling opts)) :interval 100 :delay-ms 50
+         opts (merge {:atomic (not (:use-polling opts)) :interval 100 :delay-ms 50
                       :persistent true}
                      opts)
          awf (let [a (:await-write-finish opts)]
@@ -108,7 +103,6 @@
                               (:initial opts)
                               (false? (:ignore-initial opts)))
             :depth (:depth opts)
-            :follow-symlinks (:follow-symlinks opts)
             :await-write-finish awf
             :atomic (:atomic opts)
             :delay-ms (:delay-ms opts)

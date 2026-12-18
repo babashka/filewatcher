@@ -28,10 +28,9 @@
 (defn stat
   "Returns {:dir? :size :mtime :perm} for path, or nil when it does not exist.
   :perm is the permission bits on Unix and the read-only flag on Windows."
-  [path follow-symlinks?]
+  [path]
   (try
-    (let [a (fs/read-attributes path attributes
-                                {:nofollow-links (not follow-symlinks?)})]
+    (let [a (fs/read-attributes path attributes {:nofollow-links true})]
       {:dir? (boolean (:isDirectory a))
        :size (long (:size a))
        :mtime (.toMillis ^java.nio.file.attribute.FileTime (:lastModifiedTime a))
@@ -204,11 +203,11 @@
 
 (defn list-entries
   "Returns {name stat} for the entries of dir, or nil when dir is gone."
-  [w dir]
+  [dir]
   (try
     (into {}
           (keep (fn [p]
-                  (when-let [st (stat p (:follow-symlinks w))]
+                  (when-let [st (stat p)]
                     [(fs/file-name p) st])))
           (fs/list-dir dir))
     ;; NoSuchFileException and NotDirectoryException are IOExceptions
@@ -220,7 +219,7 @@
   [w dir subtree?]
   (when-let [node (get @(:tree w) dir)]
     (let [known (:entries node)
-          now (list-entries w dir)]
+          now (list-entries dir)]
       (if (nil? now)
         ;; the directory is gone. A backend may report the directory itself
         ;; and never its parent, so remove it from the parent here
@@ -251,7 +250,7 @@
 (defn refresh-file-root! [w path]
   (let [root (root-of w path)
         old (get @(:file-roots w) path)
-        st (stat path (:follow-symlinks w))]
+        st (stat path)]
     (cond
       (and (nil? old) (nil? st)) nil
       (nil? st) (do (swap! (:file-roots w) dissoc path)
@@ -276,7 +275,7 @@
             name (fs/file-name path)]
         (if-let [node (get tree dir)]
           (let [old (get-in node [:entries name])
-                st (stat path (:follow-symlinks w))]
+                st (stat path)]
             (cond
               (and (nil? old) (nil? st)) nil
               (nil? st) (remove-node! w dir name)
@@ -316,7 +315,7 @@
   (when-let [awf (:await-write-finish w)]
     (let [due (filter (fn [[_ v]] (<= (:due v) now)) @(:awf w))]
       (doseq [[path {:keys [type root last since]}] (sort-by key due)]
-        (let [st (stat path (:follow-symlinks w))]
+        (let [st (stat path)]
           (cond
             (nil? st) (do (swap! (:awf w) dissoc path)
                           ;; a file that vanished before its add: no event;

@@ -100,7 +100,6 @@ path against what it kept. This normalizes the events across backends.
 | `:ignored` | a predicate over the path, a regex, a glob, or a collection of these; the watcher does not enter an ignored directory | none |
 | `:initial` | report what exists at the start as `:add` and `:add-dir` | `false` |
 | `:depth` | the number of subdirectory levels to enter; `0` watches the entries of the path itself | unlimited |
-| `:follow-symlinks` | stat through symbolic links, so a link is watched as the file it points at | `false` |
 | `:await-write-finish` | `true`, or `{:stability-threshold ms :poll-interval ms}`: hold `:add` and `:change` until the size and modification time stay the same for the threshold (default 2000 ms, checked every 100) | `false` |
 | `:atomic` | hide editor temporary files, such as names that end in `~` or `.swp`, and report a file replaced through a rename as one `:change` | `true`, `false` with polling |
 | `:use-polling` | compare the tree every `:interval` ms instead of listening to the operating system; for network and container file systems | `false` |
@@ -117,13 +116,12 @@ entries:
 ;; => {"src" ["a.clj" "sub"], "src/sub" ["b.clj"]}
 ```
 
-The options and their defaults are chokidar's, with two exceptions.
+The options and their defaults are chokidar's, with one exception.
 
 The `:initial` option is `false` here, where chokidar reports what exists at
 the start. Set `:initial true` for chokidar's behavior.
 
-The `:follow-symlinks` option is `false` here, where chokidar follows
-symbolic links. Set `:follow-symlinks true` for chokidar's behavior.
+Symbolic links are not followed here, where chokidar follows them by default.
 
 ## Migrating from the pods
 

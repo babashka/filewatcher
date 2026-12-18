@@ -15,6 +15,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Install unzip (windows)
+        if: runner.os == 'Windows'
+        run: choco install unzip -y
+
       - name: Install babashka dev build
         run: |
           bash <(curl -s https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir bin --dynamic

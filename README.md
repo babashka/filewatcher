@@ -72,9 +72,9 @@ thread.
 
 ### Events
 
-Every backend reports the same event types for the same changes, because the
-events come from a comparison of the file system with a tree the watcher
-keeps. The operating system only says where to look.
+The watcher keeps a copy of the directory tree. When the backend reports a
+change, the watcher reads the directory again and compares it with the copy.
+The differences are the events, so every backend gives the same events.
 
 | `:type` | when |
 |---|---|

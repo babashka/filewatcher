@@ -9,8 +9,8 @@ operating system, and lightweight: it only depends on
 [babashka.fs](https://github.com/babashka/fs) and
 [babashka.ffi](https://github.com/babashka/ffi).
 
-At the OS level file watching works differently, but this library normalizes this behavior
-such that you get a unified cross-platform API.
+At the OS level file watching works differently, but this library normalizes
+this behavior such that you get a unified cross-platform API.
 
 ## Requirements
 

@@ -54,18 +54,24 @@
     (spit (fs/file dir "a.txt") "a")
     (fs/create-dirs (fs/path dir "sub"))
     (spit (fs/file dir "sub" "b.txt") "b")
-    (testing "what exists is reported as :add and :add-dir, then :ready"
-      (with-watch [events w dir {}]
+    (testing ":initial true reports what exists as :add and :add-dir, then :ready"
+      (with-watch [events w dir {:initial true}]
         (is (= [{:type :add :path (p dir "a.txt")}
                 {:type :add-dir :path (p dir "sub")}
                 {:type :add :path (p dir "sub" "b.txt")}
                 {:type :ready}]
                @events))))
-    (testing ":ignore-initial reports only :ready"
-      (with-watch [events w dir {:ignore-initial true}]
+    (testing "the default reports only :ready"
+      (with-watch [events w dir {}]
         (is (= [{:type :ready}] @events))
         (is (= {dir ["a.txt" "sub"] (p dir "sub") ["b.txt"]} (fw/watched w))
-            "the tree is built all the same")))))
+            "the tree is built all the same")))
+    (testing "deprecated :ignore-initial false reports what exists"
+      (with-watch [events w dir {:ignore-initial false}]
+        (is (= [:add :add-dir :add :ready] (mapv :type @events)))))
+    (testing ":initial false wins over :ignore-initial false"
+      (with-watch [events w dir {:initial false :ignore-initial false}]
+        (is (= [{:type :ready}] @events))))))
 
 (deftest file-lifecycle-test
   (let [dir (temp-dir)
@@ -80,6 +86,15 @@
       (is (wait-for events #(= [:add :change :unlink] (of-path % f))))
       (is (= [:add :change :unlink] (types (settle events)))
           "and nothing else"))))
+
+(deftest permission-change-test
+  (let [dir (temp-dir)
+        f (p dir "a.txt")]
+    (spit f "one")
+    (with-watch [events w dir {}]
+      (.setWritable (fs/file f) false)
+      (is (wait-for events #(= [:change] (of-path % f))))
+      (is (= [:change] (types (settle events))) "and nothing else"))))
 
 (deftest directory-lifecycle-test
   (let [dir (temp-dir)
@@ -109,7 +124,7 @@
         a (p dir "a.txt")
         b (p dir "b.txt")]
     (spit a "a")
-    (with-watch [events w dir {:ignore-initial true}]
+    (with-watch [events w dir {}]
       (fs/move a b)
       (is (wait-for events #(and (= [:unlink] (of-path % a)) (= [:add] (of-path % b)))))
       (is (= #{:unlink :add} (set (types (settle events))))))))
@@ -121,7 +136,7 @@
     (spit (fs/file dir "a.log") "log")
     (spit (fs/file dir "a.txt") "txt")
     (testing "a regex, a glob and a predicate, in a collection"
-      (with-watch [events w dir {:ignored [#"node_modules" "**.log" (fn [path] (str/ends-with? path ".tmp"))]}]
+      (with-watch [events w dir {:initial true :ignored [#"node_modules" "**.log" (fn [path] (str/ends-with? path ".tmp"))]}]
         (is (= [{:type :add :path (p dir "a.txt")} {:type :ready}] @events)
             "an ignored directory is not entered")
         (spit (fs/file dir "b.tmp") "tmp")
@@ -136,10 +151,10 @@
     (spit (fs/file dir "l1" "f1") "")
     (spit (fs/file dir "l1" "l2" "f2") "")
     (testing "depth 0: only the entries of the path"
-      (with-watch [events w dir {:depth 0}]
+      (with-watch [events w dir {:initial true :depth 0}]
         (is (= [:add :add-dir] (types @events)))))
     (testing "depth 1: one level of subdirectories"
-      (with-watch [events w dir {:depth 1}]
+      (with-watch [events w dir {:initial true :depth 1}]
         (is (= [(p dir "f0") (p dir "l1") (p dir "l1" "f1") (p dir "l1" "l2")]
                (mapv :path (remove #(= :ready (:type %)) @events))))
         (spit (fs/file dir "l1" "l2" "f3") "")
@@ -165,7 +180,7 @@
         a (p dir "a.txt")
         tmp (p dir "a.txt.tmp")]
     (spit a "old")
-    (with-watch [events w dir {:ignore-initial true :atomic true}]
+    (with-watch [events w dir {:atomic true}]
       (Thread/sleep 1100)
       (spit tmp "new")
       (fs/move tmp a {:replace-existing true :atomic-move true})
@@ -181,7 +196,7 @@
   (let [dir (temp-dir)
         f (p dir "one.txt")]
     (spit f "1")
-    (with-watch [events w f {}]
+    (with-watch [events w f {:initial true}]
       (is (= [{:type :add :path f} {:type :ready}] @events))
       (Thread/sleep 1100)
       (spit f "22")

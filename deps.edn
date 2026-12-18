@@ -1,9 +1,6 @@
 {:paths ["src"]
- ;; On babashka the library is built in; on the JVM it comes from the
- ;; babashka/ffi repository.
- :deps {io.github.babashka/ffi
-        {:git/url "https://github.com/babashka/ffi"
-         :git/sha "e7ac217bf8c9619574a4420501ac2d00388d6e43"}
+ ;; babashka has babashka.ffi built in. The JVM gets it from Clojars.
+ :deps {org.babashka/ffi {:mvn/version "0.1.3"}
         babashka/fs {:mvn/version "0.5.27"}}
  :aliases
  {:test {:extra-paths ["test"]

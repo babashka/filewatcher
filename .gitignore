@@ -1,5 +1,4 @@
 .cpcache/
 .clj-kondo/.cache/
-bb
-bb.exe
 target/
+bin/

@@ -1,6 +1,10 @@
-{:paths ["src"]
+{:paths ["src" "bb"]
+ :deps {io.github.babashka/deps-deploy {:mvn/version "0.0.1"}}
  :tasks
- {test:bb {:doc "Run the tests on Babashka with its built-in babashka.ffi. Pass --nses or --vars to select."
+ {:requires ([clojure.string :as str]
+             [utils])
+
+  test:bb {:doc "Run the tests on Babashka with its built-in babashka.ffi. Pass --nses or --vars to select."
            :extra-paths ["test"]
            :extra-deps {io.github.cognitect-labs/test-runner
                         {:git/tag "v0.5.1"
@@ -17,5 +21,28 @@
                           (exec 'cognitect.test-runner.api/test))
                 :exec-args {:dirs ["test"]}
                 :org.babashka/cli {:coerce {:nses [:symbol] :vars [:symbol]}}}
-  test:jvm {:doc "Run the tests on the JVM with babashka.ffi from Git."
-            :task (shell "clojure -M:test")}}}
+  test:jvm {:doc "Run the tests on the JVM with org.babashka/ffi from Clojars."
+            :task (shell "clojure -M:test")}
+
+  bump-release
+  {:doc "Bump release counter and turn the Unreleased changelog header into the new version"
+   :task (let [old-version (utils/format-version)
+               changelog (slurp "CHANGELOG.md")]
+           (when-not (str/includes? changelog "## Unreleased")
+             (throw (ex-info "CHANGELOG.md has no ## Unreleased header" {})))
+           (utils/bump-version)
+           (let [new-version (utils/format-version)]
+             (spit "CHANGELOG.md" (str/replace-first changelog
+                                                    "## Unreleased"
+                                                    (str "## " new-version)))
+             (spit "README.md" (str/replace (slurp "README.md")
+                                            old-version
+                                            new-version))
+             (shell "git add version.edn README.md CHANGELOG.md")
+             (shell "git commit -m" (str "v" new-version))
+             (shell "git tag" (str "v" new-version))
+             (shell "git push --tags")))}
+
+  publish {:doc "Publish to clojars, then push"
+           :extra-paths ["."]
+           :exec-fn tasks/publish}}}

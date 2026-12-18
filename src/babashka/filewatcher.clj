@@ -37,19 +37,20 @@
   (let [given (str p)
         abs (str (fs/normalize (fs/absolutize given)))
         abs (if (fs/sym-link? abs)
-              (try (str (fs/real-path abs)) (catch java.io.IOException _ nil))
-              abs)
-        st (some-> abs core/stat)]
-    (when-not st
-      (throw (ex-info (str "filewatcher: no such file or directory: " given) {:path given})))
-    {:given given :abs abs :prefix (str abs fs/file-separator) :dir? (:dir? st)}))
+              (try (str (fs/real-path abs))
+                   (catch java.io.IOException _
+                     (throw (ex-info (str "filewatcher: broken symbolic link: " given)
+                                     {:path given}))))
+              abs)]
+    {:given given :abs abs :prefix (str abs fs/file-separator)}))
 
 (def ^:private default-awf {:stability-threshold 2000 :poll-interval 100})
 
 (defn watch
   "Watches `paths` and calls `f` with an event map for each change.
   `paths` is one path or a collection of paths, each a file or a
-  directory. Returns a watcher. Pass it to [[close]] to stop watching.
+  directory. A path that does not exist is watched once it appears.
+  Returns a watcher. Pass it to [[close]] to stop watching.
 
   Events are maps with `:type` and `:path`. The `:path` starts with the
   watched path as given. The event types are:
@@ -107,6 +108,7 @@
             :await-write-finish awf
             :atomic (:atomic opts)
             :delay-ms (:delay-ms opts)
+            :interval (:interval opts)
             :persistent (:persistent opts)
             :queue (java.util.concurrent.LinkedBlockingQueue.)
             :tree (atom {})
@@ -114,6 +116,7 @@
             :pending (atom {})
             :held (atom {})
             :awf (atom {})
+            :missing (atom {})
             :initial (atom true)
             :running (atom true)
             :thread (atom nil)}

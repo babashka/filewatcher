@@ -3,6 +3,12 @@
 [babashka.filewatcher](https://github.com/babashka/filewatcher): a file
 watcher for babashka and the JVM, inspired by chokidar.
 
+## Unreleased
+
+- Watch a path that does not exist yet. It reports `:add` or `:add-dir` once it appears
+- Keep watching a watched path that is removed, and report it again when it comes back
+- Throw on a watched path that is a broken symbolic link
+
 ## 0.1.0
 
 First Clojars release.

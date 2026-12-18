@@ -95,9 +95,6 @@
          (when (neg? d)
            (throw (ex-info (str "filewatcher: inotify_init1 failed: errno " (errno)) {})))
          (reset! fd d)
-         ;; a file root is watched by itself: its records carry no name
-         (doseq [r (:roots w) :when (not (:dir? r))]
-           (add-watch! w d wds (:abs r)))
          (reset! running true)
          (let [buf (ffi/alloc arena buffer-size)
                pollfd (ffi/alloc arena 8)
@@ -128,6 +125,11 @@
          (c-close d))
        (.close arena))
      :watch-dir!
+     (fn [path]
+       (when-let [d @fd]
+         (add-watch! w d wds path)))
+     ;; a file root is watched by itself: its records carry no name
+     :watch-file!
      (fn [path]
        (when-let [d @fd]
          (add-watch! w d wds path)))

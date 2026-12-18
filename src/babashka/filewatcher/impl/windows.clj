@@ -59,59 +59,83 @@
       (when (and (pos? next) (< (+ off next) n))
         (recur (+ off next))))))
 
-(defn watch-root
-  "Runs the read loop for one root until running is false."
-  [w arena running {:keys [abs dir?]}]
-  (let [dir (if dir? abs (str (fs/parent abs)))
-        h (create-file (wide arena dir) FILE_LIST_DIRECTORY FILE_SHARE_ALL ffi/null
+(defn same-shape?
+  "Returns true if root is still what it was when its handle was opened:
+  dir? tells whether it was a directory, and dir must still exist."
+  [abs dir dir?]
+  (and (fs/directory? dir)
+       (= dir? (boolean (:dir? (core/stat abs))))))
+
+(defn read-dir!
+  "Reads the changes below dir until running is false, dir is gone, or the
+  root at abs turns into a directory or stops being one."
+  [w arena running abs dir dir?]
+  (let [h (create-file (wide arena dir) FILE_LIST_DIRECTORY FILE_SHARE_ALL ffi/null
                        OPEN_EXISTING (bit-or FILE_FLAG_BACKUP_SEMANTICS FILE_FLAG_OVERLAPPED)
                        ffi/null)]
-    (when (= INVALID_HANDLE_VALUE (ffi/address h))
-      (throw (ex-info (str "filewatcher: CreateFileW failed for " dir ": error " (get-last-error))
-                      {:path dir})))
-    (let [event (create-event ffi/null 1 0 ffi/null)
-          ;; OVERLAPPED: Internal, InternalHigh, Offset+OffsetHigh, hEvent
-          overlapped (ffi/alloc arena 32)
-          buf (ffi/alloc arena buffer-size)
-          bytes (ffi/alloc arena 4)]
-      (ffi/write overlapped :pointer event 24)
-      (try
-        (loop []
-          (when @running
-            (ffi/write overlapped :long 0 0)
-            (ffi/write overlapped :long 0 8)
-            (ffi/write overlapped :long 0 16)
-            (when (zero? (read-directory-changes h buf buffer-size (if dir? 1 0) notify-filter
+    (if (= INVALID_HANDLE_VALUE (ffi/address h))
+      (when (fs/directory? dir)
+        (throw (ex-info (str "filewatcher: CreateFileW failed for " dir ": error " (get-last-error))
+                        {:path dir})))
+      (let [event (create-event ffi/null 1 0 ffi/null)
+            ;; OVERLAPPED: Internal, InternalHigh, Offset+OffsetHigh, hEvent
+            overlapped (ffi/alloc arena 32)
+            buf (ffi/alloc arena buffer-size)
+            bytes (ffi/alloc arena 4)
+            fail (fn [what e]
+                   (when (fs/directory? dir)
+                     (throw (ex-info (str "filewatcher: " what " failed for " dir ": error " e)
+                                     {:path dir}))))]
+        (ffi/write overlapped :pointer event 24)
+        (try
+          (loop []
+            (when @running
+              (ffi/write overlapped :long 0 0)
+              (ffi/write overlapped :long 0 8)
+              (ffi/write overlapped :long 0 16)
+              (if (zero? (read-directory-changes h buf buffer-size (if dir? 1 0) notify-filter
                                                  bytes overlapped ffi/null))
-              (throw (ex-info (str "filewatcher: ReadDirectoryChangesW failed for " dir
-                                   ": error " (get-last-error))
-                              {:path dir})))
-            ;; wait in slices so stop! is noticed
-            (let [rc (loop []
-                       (let [rc (wait-for-single-object event 200)]
-                         (if (and (= rc WAIT_TIMEOUT) @running)
-                           (recur)
-                           rc)))]
-              (when (= rc WAIT_TIMEOUT)
-                (cancel-io-ex h overlapped)
-                (wait-for-single-object event 5000))
-              (if (zero? (get-overlapped-result h overlapped bytes 0))
-                (let [e (get-last-error)]
-                  (cond
-                    (= e ERROR_OPERATION_ABORTED) nil
-                    (= e ERROR_NOTIFY_ENUM_DIR) (do (core/hint! w abs true) (recur))
-                    :else (throw (ex-info (str "filewatcher: GetOverlappedResult failed for " dir
-                                               ": error " e)
-                                          {:path dir}))))
-                (let [n (ffi/read bytes :uint32)]
-                  (if (zero? n)
-                    ;; the buffer overflowed: compare the whole root
-                    (core/hint! w abs true)
-                    (read-records! w dir buf n))
-                  (recur))))))
-        (finally
-          (close-handle h)
-          (close-handle event))))))
+                (fail "ReadDirectoryChangesW" (get-last-error))
+                ;; wait in slices so stop! and a changed root are noticed
+                (let [rc (loop []
+                           (let [rc (wait-for-single-object event 200)]
+                             (if (and (= rc WAIT_TIMEOUT) @running (same-shape? abs dir dir?))
+                               (recur)
+                               rc)))]
+                  (when (= rc WAIT_TIMEOUT)
+                    (cancel-io-ex h overlapped)
+                    (wait-for-single-object event 5000))
+                  (if (zero? (get-overlapped-result h overlapped bytes 0))
+                    (let [e (get-last-error)]
+                      (cond
+                        (= e ERROR_OPERATION_ABORTED) nil
+                        (= e ERROR_NOTIFY_ENUM_DIR) (do (core/hint! w abs true) (recur))
+                        :else (fail "GetOverlappedResult" e)))
+                    (let [n (ffi/read bytes :uint32)]
+                      (if (zero? n)
+                        ;; the buffer overflowed: compare the whole root
+                        (core/hint! w abs true)
+                        (read-records! w dir buf n))
+                      (recur)))))))
+          (finally
+            (close-handle h)
+            (close-handle event)))))))
+
+(defn watch-root
+  "Runs the read loop for one root until running is false. A directory
+  root is watched recursively, a file root through its parent. While the
+  directory to watch does not exist, checks for it every 100 ms."
+  [w arena running {:keys [abs]}]
+  (loop []
+    (when @running
+      (let [dir? (boolean (:dir? (core/stat abs)))
+            dir (if dir? abs (str (fs/parent abs)))]
+        (if (fs/directory? dir)
+          (do (read-dir! w arena running abs dir dir?)
+              ;; the root may have changed: let the core compare it
+              (when @running (core/hint! w abs true)))
+          (Thread/sleep 100))
+        (recur)))))
 
 (defn make-backend [w _opts]
   (let [arena (ffi/shared-arena)
@@ -138,4 +162,5 @@
        (reset! threads [])
        (.close arena))
      :watch-dir! (fn [_])
+     :watch-file! (fn [_])
      :unwatch-dir! (fn [_])}))

@@ -29,7 +29,7 @@ Watch files and directories for changes, with the same events on every
 Function.
 
 Stops `watcher`. No events follow. Returns `nil`.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L124-L127">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L127-L130">Source</a></sub></p>
 
 ## <a name="babashka.filewatcher/watch">`watch`</a>
 ``` clojure
@@ -40,7 +40,8 @@ Function.
 
 Watches `paths` and calls `f` with an event map for each change.
   `paths` is one path or a collection of paths, each a file or a
-  directory. Returns a watcher. Pass it to [`close`](#babashka.filewatcher/close) to stop watching.
+  directory. A path that does not exist is watched once it appears.
+  Returns a watcher. Pass it to [`close`](#babashka.filewatcher/close) to stop watching.
 
   Events are maps with `:type` and `:path`. The `:path` starts with the
   watched path as given. The event types are:
@@ -76,7 +77,7 @@ Watches `paths` and calls `f` with an event map for each change.
     them. Default 50.
   - `:persistent`: `true` keeps the process alive until [`close`](#babashka.filewatcher/close). Default
     `true`. With `false` the process can end while the watcher runs.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L49-L122">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L49-L125">Source</a></sub></p>
 
 ## <a name="babashka.filewatcher/watched">`watched`</a>
 ``` clojure
@@ -86,4 +87,4 @@ Function.
 
 Returns a map from each directory `watcher` watches, as given to
   [`watch`](#babashka.filewatcher/watch), to the sorted names of its entries.
-<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L129-L133">Source</a></sub></p>
+<p><sub><a href="https://github.com/babashka/filewatcher/blob/main/src/babashka/filewatcher.clj#L132-L136">Source</a></sub></p>

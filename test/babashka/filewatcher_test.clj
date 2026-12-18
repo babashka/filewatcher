@@ -255,8 +255,37 @@
       (finally (fw/close w)))))
 
 (deftest missing-path-test
-  (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
-                        (fw/watch (p (temp-dir) "nope") identity))))
+  (testing "a missing directory reports :add-dir once it appears"
+    (let [dir (temp-dir)
+          later (p dir "later")
+          f (p later "a.txt")]
+      (with-watch [events w later {}]
+        (is (= {} (fw/watched w)))
+        (fs/create-dirs later)
+        (is (wait-for events #(= [:add-dir] (of-path % later))))
+        (spit f "a")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:add-dir :add] (types (settle events)))))))
+  (testing "a missing file reports :add once it appears"
+    (let [dir (temp-dir)
+          f (p dir "later.txt")]
+      (with-watch [events w f {}]
+        (spit f "x")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:add] (types (settle events)))))))
+  (testing "a removed directory reports :add-dir once it comes back"
+    (let [dir (temp-dir)
+          sub (p dir "sub")
+          f (p sub "b.txt")]
+      (fs/create-dirs sub)
+      (with-watch [events w sub {}]
+        (fs/delete sub)
+        (is (wait-for events #(= [:unlink-dir] (of-path % sub))))
+        (fs/create-dirs sub)
+        (is (wait-for events #(= [:unlink-dir :add-dir] (of-path % sub))))
+        (spit f "b")
+        (is (wait-for events #(= [:add] (of-path % f))))
+        (is (= [:unlink-dir :add-dir :add] (types (settle events))))))))
 
 (deftest linked-root-test
   (testing "a link to a directory reports changes under the link"
@@ -282,5 +311,5 @@
     (let [dir (temp-dir)
           ln (p dir "ln")]
       (fs/create-sym-link ln (p dir "nope"))
-      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"no such file"
+      (is (thrown-with-msg? clojure.lang.ExceptionInfo #"broken symbolic link"
                             (fw/watch ln identity))))))

@@ -3,19 +3,19 @@
 [![Clojars Project](https://img.shields.io/clojars/v/org.babashka/filewatcher.svg)](https://clojars.org/org.babashka/filewatcher)
 [![bb compatible](https://raw.githubusercontent.com/babashka/babashka/master/logo/badge.svg)](https://book.babashka.org#badges)
 
-Watch files and directories from [babashka](https://babashka.org), with the
-same event types on macOS, Linux, and Windows. Modeled after
-[chokidar](https://github.com/paulmillr/chokidar), built on
+A file watcher for [babashka](https://babashka.org) and the JVM, inspired by
+[chokidar](https://github.com/paulmillr/chokidar). Optimized for each
+operating system, and lightweight: it only depends on
+[babashka.fs](https://github.com/babashka/fs) and
 [babashka.ffi](https://github.com/babashka/ffi).
 
 This library has backends for Linux, macOS, and Windows. At the OS level
 file watching works differently, but this library normalizes this behavior
-such that you get a unified cross-platform API. A polling backend works
-everywhere. Pass `:use-polling true` to use it.
+such that you get a unified cross-platform API.
 
 ## Requirements
 
-- babashka 1.13.220 or newer
+- Babashka 1.13.220 or newer
 - JDK 25 or newer on the JVM
 
 ## Install

@@ -119,13 +119,11 @@ the names in that directory.
 The options and their defaults are chokidar's, with two exceptions.
 
 `:initial` is `false` here, where chokidar reports what exists at the
-start. Beholder and the JDK's own `WatchService` report only later changes.
-Set `:initial true` for chokidar's behavior.
+start. Set `:initial true` for chokidar's behavior.
 
 `:follow-symlinks` is `false` here, where chokidar follows symbolic links.
 A watcher that follows links can walk into a tree you did not point it at.
-Beholder and the JDK's own `WatchService` do not follow them either. Set
-`:follow-symlinks true` for chokidar's behavior.
+Set `:follow-symlinks true` for chokidar's behavior.
 
 ## Tests
 

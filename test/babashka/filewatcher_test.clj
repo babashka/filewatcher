@@ -320,7 +320,17 @@
           (Thread/sleep 500)
           (is (= n (count @events)) "no more events after the directory appeared"))
         (is (= [:add-dir] (of-path @events b)))
-        (is (= [:add] (of-path @events x)))))))
+        (is (= [:add] (of-path @events x))))))
+  (testing "an inner root counts :depth from itself"
+    (doseq [order [:outer-first :inner-first]]
+      (let [dir (temp-dir)
+            a (p dir "a")
+            b (p a "b")
+            x (p b "c" "x.txt")]
+        (fs/create-dirs (p b "c"))
+        (with-watch [events w (if (= :outer-first order) [a b] [b a]) {:depth 1}]
+          (spit x "x")
+          (is (wait-for events #(= [:add] (of-path % x))) (name order)))))))
 
 (deftest replaced-file-root-test
   (let [dir (temp-dir)

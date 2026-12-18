@@ -132,6 +132,24 @@
   (swap! (:missing w) assoc (:abs root)
          {:root root :due (+ (System/currentTimeMillis) (:interval w))}))
 
+(defn adopt!
+  "Makes root r own the watched directory dir at level and every watched
+  directory below it, except other roots. Enters the subdirectories that
+  the new levels allow and that are not watched yet."
+  [w r dir level]
+  (swap! (:tree w) update dir assoc :root r :level level)
+  (doseq [[name st] (sort-by key (:entries (get @(:tree w) dir)))
+          :when (:dir? st)
+          :let [path (join dir name)
+                node (get @(:tree w) path)]]
+    (cond
+      (root-at w path) nil
+      node (adopt! w r path (inc level))
+      (and (descend? w (inc level)) (not (ignored? w r path)))
+      (do ((:watch-dir! (:backend w)) path)
+          (swap! (:tree w) assoc path {:root r :level (inc level) :entries {}})
+          (scan-dir! w path false)))))
+
 (defn watch-root!
   "Starts watching root r, which exists with stat st. Outside the first
   scan a directory root reports :add-dir."
@@ -142,7 +160,7 @@
     (cond
       ;; another root already watches this directory: take it over
       (and (:dir? st) (contains? @(:tree w) abs))
-      (swap! (:tree w) update abs assoc :root r :level 0)
+      (adopt! w r abs 0)
 
       (:dir? st)
       (do ((:watch-dir! backend) abs)

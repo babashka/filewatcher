@@ -23,8 +23,8 @@ Add the library to `bb.edn` or `deps.edn`:
 
 ### On the JVM
 
-The same dependency works on the JVM. `org.babashka/ffi` comes along as a
-dependency and uses the Java FFM API, so:
+The same dependency works on the JVM. It pulls in `org.babashka/ffi`, which
+uses the Java FFM API, so:
 
 - JDK 25 or newer.
 - Start the JVM with `--enable-native-access=ALL-UNNAMED`, or set the
@@ -60,8 +60,8 @@ Nothing else is needed on any platform: FSEvents, inotify, and
 (fw/close watcher)
 ```
 
-`watch` takes one path or a collection of paths, each a file or a directory,
-and returns a watcher for `close`. The function receives one event map at
+The `watch` function takes one path or a collection of paths, each a file or
+a directory, and returns a watcher for `close`. The function receives one event map at
 a time, in order, on the watcher's thread. The watcher keeps the process
 alive until `close`, on babashka and on the JVM, so a script that only
 watches needs no other way to block.
@@ -84,8 +84,8 @@ keeps. The operating system only says where to look.
 
 A chmod is not reported currently. In chokidar it reports `change`.
 
-`:path` starts with the watched path as given. Watching `"src"` gives
-`"src/app.clj"`.
+The `:path` of an event starts with the watched path as given. Watching
+`"src"` gives `"src/app.clj"`.
 
 The watcher collects changes to one path for `:delay-ms` milliseconds
 (default 50). It then reports one result for the path. A file moved onto
@@ -115,15 +115,16 @@ its contents reports `:unlink` for each file, deepest first, then
 | `:delay-ms` | how long to collect changes to a path before reporting them | `50` |
 | `:persistent` | keep the process alive until `close` | `true` |
 
-`watched` returns what the watcher knows. It maps each watched directory to
-the names in that directory.
+The `watched` function returns what the watcher knows. It maps each watched
+directory to the names in that directory.
 
 The options and their defaults are chokidar's, with two exceptions.
 
-`:initial` is `false` here, where chokidar reports what exists at the
-start. Set `:initial true` for chokidar's behavior.
+The `:initial` option is `false` here, where chokidar reports what exists at
+the start. Set `:initial true` for chokidar's behavior.
 
-`:follow-symlinks` is `false` here, where chokidar follows symbolic links.
+The `:follow-symlinks` option is `false` here, where chokidar follows
+symbolic links.
 A watcher that follows links can walk into a tree you did not point it at.
 Set `:follow-symlinks true` for chokidar's behavior.
 
@@ -158,12 +159,13 @@ Map the pod event types to these:
 
 Other differences:
 
-- `unwatch` is `close`.
-- `:ready` arrives once after the first scan, without a `:path`.
+- Call `close` instead of `unwatch`.
+- A `:ready` event arrives once after the first scan, without a `:path`.
 - The watcher keeps the process alive. Drop `@(promise)`.
 - Directories are watched recursively. Pass `:depth 0` for fswatcher's
   default.
-- `:path` is the watched path as given, as in fswatcher.
+- The `:path` of an event starts with the watched path as given, as in
+  fswatcher.
   pod-babashka-filewatcher reported absolute paths.
 
 ## Tests

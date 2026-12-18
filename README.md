@@ -123,7 +123,7 @@ the start. Set `:initial true` for chokidar's behavior.
 
 Symbolic links are not followed here, where chokidar follows them by default.
 
-## Migrating from the pods
+## Migrating from pods
 
 Replace `pod-babashka-fswatcher` or `pod-babashka-filewatcher` with this
 library. For example, with fswatcher:

@@ -8,8 +8,8 @@ same event types on macOS, Linux, and Windows. Modeled after
 [chokidar](https://github.com/paulmillr/chokidar), built on
 [babashka.ffi](https://github.com/babashka/ffi).
 
-A backend tells the watcher where something changed. Each operating system
-has its own: FSEvents on macOS, inotify on Linux, and `ReadDirectoryChangesW`
+The watcher learns about changes from a backend. Each operating system has
+its own: FSEvents on macOS, inotify on Linux, and `ReadDirectoryChangesW`
 on Windows. The polling backend works everywhere. Pass `:use-polling true`
 to use it.
 

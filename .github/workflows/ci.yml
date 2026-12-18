@@ -17,19 +17,19 @@ jobs:
 
       - name: Install babashka dev build
         run: |
-          bash <(curl -s https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir . --dynamic
+          bash <(curl -s https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir bin --dynamic
 
       # FSEvents, inotify and ReadDirectoryChangesW ship with the operating
       # system: nothing to install
 
       - name: Test the native backend
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then bb=./bb.exe; else bb=./bb; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then bb=bin/bb.exe; else bb=bin/bb; fi
           "$bb" test:bb
 
       - name: Test the polling backend
         run: |
-          if [ "$RUNNER_OS" = "Windows" ]; then bb=./bb.exe; else bb=./bb; fi
+          if [ "$RUNNER_OS" = "Windows" ]; then bb=bin/bb.exe; else bb=bin/bb; fi
           "$bb" test:polling
 
   jvm:

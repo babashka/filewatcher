@@ -9,8 +9,7 @@ operating system, and lightweight: it only depends on
 [babashka.fs](https://github.com/babashka/fs) and
 [babashka.ffi](https://github.com/babashka/ffi).
 
-This library has backends for Linux, macOS, and Windows. At the OS level
-file watching works differently, but this library normalizes this behavior
+At the OS level file watching works differently, but this library normalizes this behavior
 such that you get a unified cross-platform API.
 
 ## Requirements
@@ -28,11 +27,9 @@ Add the library to `bb.edn` or `deps.edn`:
 
 ### On the JVM
 
-This library also works on the JVM. It pulls in `org.babashka/ffi`, which
-uses the Java FFM API. Start the JVM with
+This library also works on the JVM. Start the JVM with
 `--enable-native-access=ALL-UNNAMED`, or set the `Enable-Native-Access`
-manifest attribute in an uberjar. Without the flag, modern JDKs warn, and a
-future JDK release refuses the calls.
+manifest attribute in an uberjar.
 
 For example, in `deps.edn`:
 
@@ -55,7 +52,7 @@ clojure -M:run -e "(require '[babashka.filewatcher :as fw]) (fw/watch \".\" prn)
 ;; {:type :ready}
 
 (spit "src/app.clj" "(ns app)")
-;; {:type :change, :path "src/app.clj"}
+;; {:type :add, :path "src/app.clj"}
 
 (fw/close watcher)
 ```
@@ -76,7 +73,7 @@ thread.
 | `:add-dir` | a directory appeared |
 | `:unlink-dir` | a directory disappeared, after the `:unlink` of what it held |
 | `:ready` | the first scan is complete |
-| `:error` | something failed; the exception is under `:error` |
+| `:error` | something failed, with the exception under `:error` |
 
 ### Options
 
@@ -89,12 +86,12 @@ thread.
 
 | option | meaning | default |
 |---|---|---|
-| `:ignored` | a predicate over the path, a regex, a glob, or a collection of these; the watcher does not enter an ignored directory | none |
+| `:ignored` | a predicate over the path, a regex, a glob, or a collection of these. The watcher does not enter an ignored directory. | none |
 | `:initial` | report what exists at the start as `:add` and `:add-dir` | `false` |
-| `:depth` | the number of subdirectory levels to enter; `0` watches the entries of the path itself | unlimited |
+| `:depth` | the number of subdirectory levels to enter. With `0`, only the entries of the path itself are watched. | unlimited |
 | `:await-write-finish` | `true`, or `{:stability-threshold ms :poll-interval ms}`: hold `:add` and `:change` until the size and modification time stay the same for the threshold (default 2000 ms, checked every 100) | `false` |
 | `:atomic` | hide editor temporary files, such as names that end in `~` or `.swp`, and report a file replaced through a rename as one `:change` | `true`, `false` with polling |
-| `:use-polling` | compare the tree every `:interval` ms instead of listening to the operating system; for network and container file systems | `false` |
+| `:use-polling` | compare the tree every `:interval` ms instead of listening to the operating system. Use it for network and container file systems. | `false` |
 | `:interval` | the polling interval in ms | `100` |
 | `:delay-ms` | how long to collect changes to a path before reporting them | `50` |
 | `:persistent` | keep the process alive until `close` | `true` |
@@ -108,12 +105,8 @@ entries:
 ;; => {"src" ["a.clj" "sub"], "src/sub" ["b.clj"]}
 ```
 
-The options and their defaults are chokidar's, with one exception.
-
-The `:initial` option is `false` here, where chokidar reports what exists at
-the start. Set `:initial true` for chokidar's behavior.
-
-Symbolic links are not followed here, where chokidar follows them by default.
+Unlike chokidar, `:initial` defaults to `false` and symbolic links are not
+followed.
 
 ## Migrating from pods
 

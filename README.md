@@ -11,7 +11,7 @@ Linux, `ReadDirectoryChangesW` on Windows, and polling everywhere.
 
 ## Status
 
-Experimental. Needs babashka 1.13.220 or newer.
+Needs babashka 1.13.220 or newer.
 
 ## Install
 
